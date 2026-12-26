@@ -1,39 +1,41 @@
-
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { isStoreOpen } from "@/lib/store-hours";
-
-function subscribe(callback: () => void) {
-  const timer = setInterval(callback, 10000);
-
-  return () => clearInterval(timer);
-}
-
-function getSnapshot() {
-  return Math.floor(Date.now() / 60000);
-}
-
-function getServerSnapshot() {
-  return null;
-}
+import { useStoreAvailability } from "@/hooks/use-store-availability";
 
 export default function StoreStatus() {
-  const minute = useSyncExternalStore<number | null>(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot
-  );
+  const { availability, loading, error } =
+    useStoreAvailability();
 
-  if (minute === null) {
+  if (loading) {
     return (
-      <span className="text-sm text-muted-foreground">
+      <span
+        role="status"
+        className="text-sm text-muted-foreground"
+      >
         Checking store status...
       </span>
     );
   }
 
-  const isOpen = isStoreOpen(new Date(minute * 60000));
+  if (error || !availability) {
+    return (
+      <span
+        role="status"
+        className="text-sm text-muted-foreground"
+      >
+        Store status unavailable
+      </span>
+    );
+  }
+
+  const isOpen = availability.status === "open";
+
+  const label =
+    availability.status === "paused"
+      ? "Temporarily closed"
+      : isOpen
+        ? "Open now"
+        : "Currently closed";
 
   return (
     <div
@@ -45,12 +47,15 @@ export default function StoreStatus() {
       }`}
     >
       <span
+        aria-hidden="true"
         className={`h-2 w-2 rounded-full ${
-          isOpen ? "bg-green-600" : "bg-red-600"
+          isOpen
+            ? "bg-green-600"
+            : "bg-red-600"
         }`}
       />
 
-      {isOpen ? "Open now" : "Currently closed"}
+      {label}
     </div>
   );
 }

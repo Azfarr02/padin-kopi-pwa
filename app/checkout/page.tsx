@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, Clock3, ShoppingBag } from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
 import { formatPrice } from "@/lib/menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   getMalaysiaDateTime,
   getAvailablePickupSlots,
@@ -16,6 +17,7 @@ import {
 
 function subscribe(callback: () => void) {
   const timer = setInterval(callback, 10000);
+
   return () => clearInterval(timer);
 }
 
@@ -28,13 +30,22 @@ function getServerSnapshot() {
 }
 
 export default function CheckoutPage() {
-  const { cart, total, itemCount } = useCart();
+  const {
+    cart,
+    total,
+    itemCount,
+    loading,
+    error,
+    reload,
+  } = useCart();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [pickupMode, setPickupMode] = useState<"asap" | "scheduled">(
-    "asap"
-  );
+
+  const [pickupMode, setPickupMode] = useState<
+    "asap" | "scheduled"
+  >("asap");
+
   const [pickupTime, setPickupTime] = useState("");
   const [message, setMessage] = useState("");
   const [reviewed, setReviewed] = useState(false);
@@ -45,15 +56,23 @@ export default function CheckoutPage() {
     getServerSnapshot
   );
 
-  const now = minute === null ? null : new Date(minute * 60000);
+  const now =
+    minute === null ? null : new Date(minute * 60000);
+
   const storeOpen = now !== null && isStoreOpen(now);
   const slots = now ? getAvailablePickupSlots(now) : [];
   const today = now ? getMalaysiaDateTime(now).date : "";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setMessage("");
     setReviewed(false);
+
+    if (loading || error) {
+      setMessage("Please wait until your cart is loaded.");
+      return;
+    }
 
     const currentTime = new Date();
 
@@ -81,13 +100,84 @@ export default function CheckoutPage() {
 
     if (
       pickupMode === "scheduled" &&
-      !isValidPickupTime(today, pickupTime, currentTime)
+      !isValidPickupTime(
+        today,
+        pickupTime,
+        currentTime
+      )
     ) {
       setMessage("Please select an available pickup time.");
       return;
     }
 
     setReviewed(true);
+  }
+
+  if (loading) {
+    return (
+      <main
+        aria-busy="true"
+        className="mx-auto min-h-svh max-w-2xl px-5 py-8"
+      >
+        <Link
+          href="/#cart"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to cart
+        </Link>
+
+        <Skeleton className="mt-6 h-10 w-40" />
+
+        <p
+          role="status"
+          className="mt-4 text-sm text-muted-foreground"
+        >
+          Loading order details...
+        </p>
+
+        <div className="mt-6 space-y-5">
+          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-40 w-full rounded-xl" />
+          <Skeleton className="h-36 w-full rounded-xl" />
+        </div>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+        <Link
+          href="/#cart"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to cart
+        </Link>
+
+        <div className="mt-6 rounded-xl border border-border bg-card p-6">
+          <h1 className="font-serif text-2xl font-semibold">
+            Unable to load checkout
+          </h1>
+
+          <p
+            role="alert"
+            className="mt-3 text-sm text-muted-foreground"
+          >
+            {error}
+          </p>
+
+          <button
+            type="button"
+            onClick={reload}
+            className="mt-5 rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground"
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -116,7 +206,10 @@ export default function CheckoutPage() {
           <Clock3 className="mt-0.5 h-5 w-5 shrink-0" />
 
           <div>
-            <p className="font-medium">Currently closed</p>
+            <p className="font-medium">
+              Currently closed
+            </p>
+
             <p className="mt-1 text-sm">
               Ordering is available from 11:30 AM to
               5:30 PM, except Fridays.
@@ -276,7 +369,9 @@ export default function CheckoutPage() {
                       {item.preferences.lessIce
                         ? "Less ice"
                         : "Normal ice"}
+
                       {" · "}
+
                       {item.preferences.lessSweet
                         ? "Less sweet"
                         : "Normal sweet"}
@@ -304,12 +399,15 @@ export default function CheckoutPage() {
         </section>
 
         {message && (
-          <p role="alert" className="text-sm text-red-700">
+          <p
+            role="alert"
+            className="text-sm text-red-700"
+          >
             {message}
           </p>
         )}
 
-        {reviewed && (
+        {reviewed && storeOpen && cart.length > 0 && (
           <div
             role="status"
             className="rounded-xl bg-green-50 p-4 text-sm text-green-800"
@@ -321,7 +419,14 @@ export default function CheckoutPage() {
 
         <button
           type="submit"
-          disabled={!storeOpen || cart.length === 0}
+          disabled={
+            !storeOpen ||
+            cart.length === 0 ||
+            (pickupMode === "scheduled" &&
+              !slots.some(
+                (slot) => slot.value === pickupTime
+              ))
+          }
           className="min-h-12 w-full rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.97]"
         >
           Review order
