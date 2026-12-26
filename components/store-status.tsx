@@ -2,9 +2,11 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { isStoreOpen } from "@/lib/store-hours";
 
 function subscribe(callback: () => void) {
   const timer = setInterval(callback, 10000);
+
   return () => clearInterval(timer);
 }
 
@@ -31,26 +33,7 @@ export default function StoreStatus() {
     );
   }
 
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kuala_Lumpur",
-    weekday: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(minute * 60000));
-
-  const weekday = parts.find((p) => p.type === "weekday")?.value;
-  const hour = Number(parts.find((p) => p.type === "hour")?.value);
-  const mins = Number(parts.find((p) => p.type === "minute")?.value);
-
-  const currentTime = hour * 60 + mins;
-  const openingTime = 11 * 60 + 30;
-  const closingTime = 17 * 60 + 30;
-
-  const isOpen =
-    weekday !== "Friday" &&
-    currentTime >= openingTime &&
-    currentTime < closingTime;
+  const isOpen = isStoreOpen(new Date(minute * 60000));
 
   return (
     <div

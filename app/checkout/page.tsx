@@ -1,0 +1,332 @@
+
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import type { FormEvent } from "react";
+import Link from "next/link";
+import { ArrowLeft, Clock3, ShoppingBag } from "lucide-react";
+import { useCart } from "@/hooks/use-cart";
+import { formatPrice } from "@/lib/menu";
+import {
+  getMalaysiaDateTime,
+  getAvailablePickupSlots,
+  isStoreOpen,
+  isValidPickupTime,
+} from "@/lib/store-hours";
+
+function subscribe(callback: () => void) {
+  const timer = setInterval(callback, 10000);
+  return () => clearInterval(timer);
+}
+
+function getSnapshot() {
+  return Math.floor(Date.now() / 60000);
+}
+
+function getServerSnapshot() {
+  return null;
+}
+
+export default function CheckoutPage() {
+  const { cart, total, itemCount } = useCart();
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pickupMode, setPickupMode] = useState<"asap" | "scheduled">(
+    "asap"
+  );
+  const [pickupTime, setPickupTime] = useState("");
+  const [message, setMessage] = useState("");
+  const [reviewed, setReviewed] = useState(false);
+
+  const minute = useSyncExternalStore<number | null>(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot
+  );
+
+  const now = minute === null ? null : new Date(minute * 60000);
+  const storeOpen = now !== null && isStoreOpen(now);
+  const slots = now ? getAvailablePickupSlots(now) : [];
+  const today = now ? getMalaysiaDateTime(now).date : "";
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    setReviewed(false);
+
+    const currentTime = new Date();
+
+    if (!isStoreOpen(currentTime)) {
+      setMessage("The stall is currently closed.");
+      return;
+    }
+
+    if (cart.length === 0) {
+      setMessage("Your cart is empty.");
+      return;
+    }
+
+    if (name.trim().length < 2) {
+      setMessage("Please enter a valid name.");
+      return;
+    }
+
+    const normalizedPhone = phone.replace(/[\s-]/g, "");
+
+    if (!/^\+?\d{8,15}$/.test(normalizedPhone)) {
+      setMessage("Please enter a valid phone number.");
+      return;
+    }
+
+    if (
+      pickupMode === "scheduled" &&
+      !isValidPickupTime(today, pickupTime, currentTime)
+    ) {
+      setMessage("Please select an available pickup time.");
+      return;
+    }
+
+    setReviewed(true);
+  }
+
+  return (
+    <main className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+      <Link
+        href="/#cart"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to cart
+      </Link>
+
+      <h1 className="mt-6 font-serif text-4xl font-semibold">
+        Checkout
+      </h1>
+
+      <p className="mt-2 text-sm text-muted-foreground">
+        Complete your details and select a pickup time.
+      </p>
+
+      {minute !== null && !storeOpen && (
+        <div
+          role="status"
+          className="mt-6 flex items-start gap-3 rounded-xl bg-red-50 p-4 text-red-800"
+        >
+          <Clock3 className="mt-0.5 h-5 w-5 shrink-0" />
+
+          <div>
+            <p className="font-medium">Currently closed</p>
+            <p className="mt-1 text-sm">
+              Ordering is available from 11:30 AM to
+              5:30 PM, except Fridays.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        onChange={() => {
+          setReviewed(false);
+          setMessage("");
+        }}
+        className="mt-6 space-y-6"
+      >
+        <fieldset
+          disabled={!storeOpen || cart.length === 0}
+          className="space-y-6 disabled:opacity-60"
+        >
+          <section className="rounded-xl border border-border bg-card p-5">
+            <h2 className="font-serif text-2xl font-semibold">
+              Customer details
+            </h2>
+
+            <div className="mt-5 space-y-4">
+              <label className="block text-sm font-medium">
+                Full name
+
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(event) =>
+                    setName(event.target.value)
+                  }
+                  autoComplete="name"
+                  maxLength={100}
+                  required
+                  placeholder="Enter your name"
+                  className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
+                />
+              </label>
+
+              <label className="block text-sm font-medium">
+                Phone number
+
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(event) =>
+                    setPhone(event.target.value)
+                  }
+                  autoComplete="tel"
+                  maxLength={20}
+                  required
+                  placeholder="01X-XXXXXXX"
+                  className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
+                />
+              </label>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
+            <h2 className="font-serif text-2xl font-semibold">
+              Pickup time
+            </h2>
+
+            <p className="mt-2 text-sm text-muted-foreground">
+              Same-day pickup only.
+            </p>
+
+            <div className="mt-5 space-y-4 text-sm">
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="pickup"
+                  checked={pickupMode === "asap"}
+                  onChange={() => setPickupMode("asap")}
+                  className="h-5 w-5 accent-primary"
+                />
+
+                As soon as possible
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="pickup"
+                  checked={pickupMode === "scheduled"}
+                  onChange={() =>
+                    setPickupMode("scheduled")
+                  }
+                  className="h-5 w-5 accent-primary"
+                />
+
+                Schedule pickup
+              </label>
+
+              {pickupMode === "scheduled" && (
+                <label className="block font-medium">
+                  Available time
+
+                  <select
+                    required
+                    value={pickupTime}
+                    onChange={(event) =>
+                      setPickupTime(event.target.value)
+                    }
+                    className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
+                  >
+                    <option value="">
+                      Select pickup time
+                    </option>
+
+                    {slots.map((slot) => (
+                      <option
+                        key={slot.value}
+                        value={slot.value}
+                      >
+                        {slot.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          </section>
+        </fieldset>
+
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold">
+            <ShoppingBag className="h-5 w-5" />
+            Order summary
+          </h2>
+
+          <p className="mt-2 text-sm text-muted-foreground">
+            {itemCount} items
+          </p>
+
+          {cart.length === 0 ? (
+            <p className="py-6 text-sm text-muted-foreground">
+              Your cart is empty.
+            </p>
+          ) : (
+            <div className="mt-4 divide-y divide-border">
+              {cart.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex justify-between gap-4 py-3"
+                >
+                  <div>
+                    <p className="font-medium">
+                      {item.quantity}x {item.product.name}
+                    </p>
+
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {item.preferences.lessIce
+                        ? "Less ice"
+                        : "Normal ice"}
+                      {" · "}
+                      {item.preferences.lessSweet
+                        ? "Less sweet"
+                        : "Normal sweet"}
+                    </p>
+                  </div>
+
+                  <p className="whitespace-nowrap font-medium tabular-nums">
+                    {formatPrice(
+                      item.product.priceInSen *
+                        item.quantity
+                    )}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-4 flex justify-between border-t border-border pt-4">
+            <span className="font-medium">Total</span>
+
+            <span className="text-xl font-bold tabular-nums">
+              {formatPrice(total)}
+            </span>
+          </div>
+        </section>
+
+        {message && (
+          <p role="alert" className="text-sm text-red-700">
+            {message}
+          </p>
+        )}
+
+        {reviewed && (
+          <div
+            role="status"
+            className="rounded-xl bg-green-50 p-4 text-sm text-green-800"
+          >
+            Checkout details validated. Payment integration
+            is not available yet. No order has been submitted.
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={!storeOpen || cart.length === 0}
+          className="min-h-12 w-full rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.97]"
+        >
+          Review order
+        </button>
+      </form>
+    </main>
+  );
+}
