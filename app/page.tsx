@@ -1,6 +1,7 @@
 
 import { Clock3, MapPin, ShoppingBag } from "lucide-react";
 import StoreStatus from "@/components/store-status";
+import MenuSection from "@/components/menu-section";
 
 export default function Home() {
   return (
@@ -81,17 +82,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="menu" className="scroll-mt-6 py-12">
-          <h2 className="font-serif text-3xl font-semibold">
-            Our menu
-          </h2>
-
-          <div className="mt-6 rounded-xl border border-border bg-card p-8 text-center">
-            <p className="text-muted-foreground">
-              Menu coming soon.
-            </p>
-          </div>
-        </section>
+        <MenuSection />
       </main>
 
       <footer className="border-t border-border px-5 py-6 text-center text-sm text-muted-foreground">
