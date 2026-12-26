@@ -1,33 +1,29 @@
-
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Clock3, ShoppingBag } from "lucide-react";
+import {
+  ArrowLeft,
+  Clock3,
+  ShoppingBag,
+  LoaderCircle,
+  CheckCircle2,
+} from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
+import { useStoreAvailability } from "@/hooks/use-store-availability";
 import { formatPrice } from "@/lib/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  getMalaysiaDateTime,
-  getAvailablePickupSlots,
-  isStoreOpen,
-  isValidPickupTime,
-} from "@/lib/store-hours";
+  getReceiptSnapshot,
+  getServerReceiptSnapshot,
+  subscribeReceipt,
+  parseReceipt,
+  submitOrder,
+  OrderRejectedError,
+  type OrderDraft,
+} from "@/lib/order-request";
 
-function subscribe(callback: () => void) {
-  const timer = setInterval(callback, 10000);
-
-  return () => clearInterval(timer);
-}
-
-function getSnapshot() {
-  return Math.floor(Date.now() / 60000);
-}
-
-function getServerSnapshot() {
-  return null;
-}
 
 export default function CheckoutPage() {
   const {
@@ -37,7 +33,25 @@ export default function CheckoutPage() {
     loading,
     error,
     reload,
+    hasUnavailableItems,
+    verifyCart,
+    clear,
   } = useCart();
+
+  const {
+    availability,
+    loading: storeLoading,
+    error: storeError,
+    refresh,
+  } = useStoreAvailability();
+
+  const savedReceipt = useSyncExternalStore(
+    subscribeReceipt,
+    getReceiptSnapshot,
+    getServerReceiptSnapshot
+  );
+
+  const receipt = parseReceipt(savedReceipt);
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -48,41 +62,57 @@ export default function CheckoutPage() {
 
   const [pickupTime, setPickupTime] = useState("");
   const [message, setMessage] = useState("");
-  const [reviewed, setReviewed] = useState(false);
+  const [reviewedKey, setReviewedKey] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const minute = useSyncExternalStore<number | null>(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot
-  );
+  const storeOpen = availability?.status === "open";
+  const slots = availability?.slots ?? [];
+  const today = availability?.date ?? "";
 
-  const now =
-    minute === null ? null : new Date(minute * 60000);
+  const reviewKey = JSON.stringify({
+    date: today,
+    name,
+    phone,
+    pickupMode,
+    pickupTime,
+    items: cart.map((item) => ({
+      id: item.id,
+      quantity: item.quantity,
+      price: item.product.priceInSen,
+    })),
+  });
 
-  const storeOpen = now !== null && isStoreOpen(now);
-  const slots = now ? getAvailablePickupSlots(now) : [];
-  const today = now ? getMalaysiaDateTime(now).date : "";
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (submitting) return;
+
+    const placingOrder = reviewedKey === reviewKey;
     setMessage("");
-    setReviewed(false);
+
+    if (!placingOrder) setReviewedKey(null);
+
+    if (receipt) return;
 
     if (loading || error) {
       setMessage("Please wait until your cart is loaded.");
       return;
     }
 
-    const currentTime = new Date();
-
-    if (!isStoreOpen(currentTime)) {
-      setMessage("The stall is currently closed.");
+    if (!storeOpen) {
+      setMessage("The stall is not accepting orders.");
       return;
     }
 
     if (cart.length === 0) {
       setMessage("Your cart is empty.");
+      return;
+    }
+
+    if (hasUnavailableItems) {
+      setMessage(
+        "Please remove unavailable products from your cart."
+      );
       return;
     }
 
@@ -98,19 +128,118 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (
-      pickupMode === "scheduled" &&
-      !isValidPickupTime(
-        today,
-        pickupTime,
-        currentTime
-      )
-    ) {
-      setMessage("Please select an available pickup time.");
-      return;
-    }
+    setSubmitting(true);
 
-    setReviewed(true);
+    try {
+      if (placingOrder) {
+        const draft: OrderDraft = {
+          customerName: name.trim(),
+          customerPhone: normalizedPhone,
+          orderDate: today,
+          pickupMode,
+          pickupTime: pickupMode === "scheduled" ? pickupTime : null,
+          items: cart.map((item) => ({
+            slug: item.product.id,
+            quantity: item.quantity,
+            lessIce: item.preferences.lessIce,
+            lessSweet: item.preferences.lessSweet,
+            expectedPriceInSen: item.product.priceInSen,
+          })),
+        };
+
+        await submitOrder(draft);
+
+        // Clear only after a confirmed receipt has been saved.
+        clear();
+        return;
+      }
+
+      const [latest, cartError] = await Promise.all([
+        refresh(),
+        verifyCart(),
+      ]);
+
+      if (cartError) {
+        setMessage(cartError);
+        return;
+      }
+
+      if (!latest) {
+        setMessage("Unable to verify store availability.");
+        return;
+      }
+
+      if (latest.status !== "open") {
+        setMessage("The stall is currently closed.");
+        return;
+      }
+
+      if (
+        latest.date !== today ||
+        (
+          pickupMode === "scheduled" &&
+          !latest.slots.some((slot) => slot.value === pickupTime)
+        )
+      ) {
+        setMessage(
+          "Please review your pickup time and try again."
+        );
+        return;
+      }
+
+      setReviewedKey(reviewKey);
+    } catch (error) {
+      if (error instanceof OrderRejectedError) {
+        setReviewedKey(null);
+        reload();
+      }
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to confirm your order. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (receipt) {
+    return (
+      <main className="mx-auto min-h-svh max-w-2xl px-5 py-12">
+        <div className="rounded-2xl border border-border bg-card p-6 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
+          <h1 className="mt-5 font-serif text-3xl font-semibold">
+            Order created
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your order has been saved. Payment is not yet verified.
+          </p>
+          <div className="mt-6 rounded-xl bg-muted p-5">
+            <p className="text-sm text-muted-foreground">Queue number</p>
+            <p className="mt-2 text-5xl font-bold tabular-nums">
+              {String(receipt.queueNumber).padStart(3, "0")}
+            </p>
+            <p className="mt-4 text-sm font-medium">
+              Total: {formatPrice(receipt.totalInSen)}
+            </p>
+          </div>
+          <p className="mt-4 break-words text-xs text-muted-foreground">
+            Order ID: {receipt.orderId}
+          </p>
+          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Payment instructions are not available yet. This is an unpaid
+            development order. Do not transfer money until payment is configured.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground"
+          >
+            Back to menu
+          </Link>
+        </div>
+      </main>
+    );
   }
 
   if (loading) {
@@ -198,36 +327,93 @@ export default function CheckoutPage() {
         Complete your details and select a pickup time.
       </p>
 
-      {minute !== null && !storeOpen && (
+      {storeLoading && (
+        <div
+          role="status"
+          className="mt-6 flex items-center gap-3 rounded-xl border border-border p-4"
+        >
+          <LoaderCircle className="h-5 w-5 motion-safe:animate-spin" />
+          <p className="text-sm">Checking store availability...</p>
+        </div>
+      )}
+
+      {storeError && (
+        <div
+          role="alert"
+          className="mt-6 rounded-xl bg-red-50 p-4 text-red-800"
+        >
+          <p className="font-medium">
+            Unable to verify store availability
+          </p>
+          <p className="mt-1 text-sm">
+            Please try again before reviewing your order.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="mt-3 text-sm font-semibold underline"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {availability && !storeOpen && (
         <div
           role="status"
           className="mt-6 flex items-start gap-3 rounded-xl bg-red-50 p-4 text-red-800"
         >
           <Clock3 className="mt-0.5 h-5 w-5 shrink-0" />
-
           <div>
             <p className="font-medium">
-              Currently closed
+              {availability.status === "paused"
+                ? "Temporarily closed"
+                : "Currently closed"}
             </p>
-
             <p className="mt-1 text-sm">
-              Ordering is available from 11:30 AM to
-              5:30 PM, except Fridays.
+              {availability.status === "paused"
+                ? "We are temporarily not accepting new orders."
+                : "Ordering is available from 11:30 AM to 5:30 PM, except Fridays."}
             </p>
           </div>
+        </div>
+      )}
+
+      {hasUnavailableItems && (
+        <div
+          role="alert"
+          className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800"
+        >
+          <p className="font-semibold">
+            Some products are unavailable.
+          </p>
+          <p className="mt-1">
+            Please remove unavailable drinks from your cart before continuing.
+          </p>
+          <Link
+            href="/#cart"
+            className="mt-3 inline-block font-medium underline underline-offset-4"
+          >
+            Return to cart
+          </Link>
         </div>
       )}
 
       <form
         onSubmit={handleSubmit}
         onChange={() => {
-          setReviewed(false);
+          setReviewedKey(null);
           setMessage("");
         }}
         className="mt-6 space-y-6"
       >
         <fieldset
-          disabled={!storeOpen || cart.length === 0}
+          disabled={
+            !storeOpen ||
+            submitting ||
+            hasUnavailableItems ||
+            cart.length === 0
+          }
           className="space-y-6 disabled:opacity-60"
         >
           <section className="rounded-xl border border-border bg-card p-5">
@@ -365,6 +551,12 @@ export default function CheckoutPage() {
                       {item.quantity}x {item.product.name}
                     </p>
 
+                    {!item.product.available && (
+                      <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
+                        Sold out
+                      </span>
+                    )}
+
                     <p className="mt-1 text-xs text-muted-foreground">
                       {item.preferences.lessIce
                         ? "Less ice"
@@ -407,13 +599,18 @@ export default function CheckoutPage() {
           </p>
         )}
 
-        {reviewed && storeOpen && cart.length > 0 && (
+        {reviewedKey === reviewKey &&
+          storeOpen &&
+          !hasUnavailableItems &&
+          cart.length > 0 &&
+          (pickupMode !== "scheduled" ||
+            slots.some((slot) => slot.value === pickupTime)) && (
           <div
             role="status"
             className="rounded-xl bg-green-50 p-4 text-sm text-green-800"
           >
-            Checkout details validated. Payment integration
-            is not available yet. No order has been submitted.
+            Checkout details validated. Select Place order to save your order.
+            No payment will be collected yet.
           </div>
         )}
 
@@ -421,15 +618,24 @@ export default function CheckoutPage() {
           type="submit"
           disabled={
             !storeOpen ||
+            submitting ||
+            hasUnavailableItems ||
             cart.length === 0 ||
             (pickupMode === "scheduled" &&
               !slots.some(
                 (slot) => slot.value === pickupTime
               ))
           }
-          className="min-h-12 w-full rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.97]"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-[0.97]"
         >
-          Review order
+          {submitting && (
+            <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />
+          )}
+          {submitting
+            ? "Processing..."
+            : reviewedKey === reviewKey
+              ? "Place order"
+              : "Review order"}
         </button>
       </form>
     </main>

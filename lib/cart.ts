@@ -69,3 +69,70 @@ export function calculateTotal(cart: CartItem[]): number {
     0
   );
 }
+export function reconcileCart(
+  value: string,
+  products: Product[]
+): CartItem[] {
+  try {
+    const stored = JSON.parse(value);
+
+    if (!Array.isArray(stored)) return [];
+
+    const productMap = new Map(
+      products.map((product) => [
+        product.id,
+        product,
+      ])
+    );
+
+    return stored.flatMap((item) => {
+      if (
+        !item ||
+        typeof item.product?.id !== "string" ||
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1 ||
+        typeof item.preferences?.lessIce !== "boolean" ||
+        typeof item.preferences?.lessSweet !== "boolean"
+      ) {
+        return [];
+      }
+
+      let product = productMap.get(item.product.id);
+
+      if (!product) {
+        const previous = item.product;
+
+        if (
+          typeof previous.name !== "string" ||
+          typeof previous.description !== "string" ||
+          !Number.isSafeInteger(previous.priceInSen) ||
+          previous.priceInSen <= 0
+        ) {
+          return [];
+        }
+
+        product = {
+          id: previous.id,
+          name: previous.name,
+          description: previous.description,
+          priceInSen: previous.priceInSen,
+          available: false,
+        };
+      }
+
+      return [
+        {
+          id: getCartItemId(
+            product.id,
+            item.preferences
+          ),
+          product,
+          preferences: item.preferences,
+          quantity: item.quantity,
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}

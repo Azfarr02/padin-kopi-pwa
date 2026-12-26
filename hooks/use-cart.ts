@@ -1,16 +1,24 @@
-
 "use client";
 
-import { useSyncExternalStore } from "react";
+import {
+  useMemo,
+  useSyncExternalStore,
+} from "react";
+
+import { useProducts } from "@/hooks/use-products";
+
 import {
   addCartItem,
   updateQuantity,
   calculateTotal,
-  getCartItemId,
+  reconcileCart,
 } from "@/lib/cart";
-import { products } from "@/lib/menu";
+
 import type { Product } from "@/lib/menu";
-import type { CartItem, DrinkPreferences } from "@/lib/cart";
+import type {
+  CartItem,
+  DrinkPreferences,
+} from "@/lib/cart";
 
 const STORAGE_KEY = "padin-coffee-cart";
 const CART_EVENT = "padin-cart-updated";
@@ -23,7 +31,9 @@ function getSnapshot(): string {
   if (storageUnavailable) return fallbackCart;
 
   try {
-    return localStorage.getItem(STORAGE_KEY) ?? EMPTY_CART;
+    return (
+      localStorage.getItem(STORAGE_KEY) ?? EMPTY_CART
+    );
   } catch {
     return fallbackCart;
   }
@@ -43,41 +53,6 @@ function subscribe(callback: () => void) {
   };
 }
 
-function parseCart(value: string): CartItem[] {
-  try {
-    const stored = JSON.parse(value);
-
-    if (!Array.isArray(stored)) return [];
-
-    return stored.flatMap((item) => {
-      if (
-        !item ||
-        !Number.isInteger(item.quantity) ||
-        item.quantity < 1 ||
-        typeof item.preferences?.lessIce !== "boolean" ||
-        typeof item.preferences?.lessSweet !== "boolean"
-      ) {
-        return [];
-      }
-
-      const product = products.find(
-        (entry) => entry.id === item.product?.id
-      );
-
-      if (!product || !product.available) return [];
-
-      return [{
-        id: getCartItemId(product.id, item.preferences),
-        product,
-        preferences: item.preferences,
-        quantity: item.quantity,
-      }];
-    });
-  } catch {
-    return [];
-  }
-}
-
 function saveCart(cart: CartItem[]) {
   const value = JSON.stringify(cart);
 
@@ -94,33 +69,91 @@ function saveCart(cart: CartItem[]) {
 }
 
 export function useCart() {
+  const {
+    products,
+    loading,
+    error,
+    reload,
+  } = useProducts();
+
   const snapshot = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot
   );
 
-  const cart = parseCart(snapshot);
+  const cart = useMemo(() => {
+    if (loading || error) return [];
 
-  function add(product: Product, preferences: DrinkPreferences) {
-    if (!product.available) return;
+    return reconcileCart(snapshot, products);
+  }, [snapshot, products, loading, error]);
+
+  const unavailableItems = useMemo(
+    () =>
+      cart.filter(
+        (item) => !item.product.available
+      ),
+    [cart]
+  );
+
+  const hasUnavailableItems =
+    unavailableItems.length > 0;
+
+  function add(
+    product: Product,
+    preferences: DrinkPreferences
+  ) {
+    if (loading || error) return;
+
+    const current = products.find(
+      (entry) => entry.id === product.id
+    );
+
+    if (!current || !current.available) return;
 
     saveCart(
-      addCartItem(parseCart(getSnapshot()), product, preferences)
+      addCartItem(
+        reconcileCart(getSnapshot(), products),
+        current,
+        preferences
+      )
     );
   }
 
-  function changeQuantity(id: string, change: number) {
+  function changeQuantity(
+    id: string,
+    change: number
+  ) {
+    if (loading || error) return;
+
+    const currentCart = reconcileCart(
+      getSnapshot(),
+      products
+    );
+
+    const item = currentCart.find(
+      (entry) => entry.id === id
+    );
+
+    if (!item) return;
+
+    if (change > 0 && !item.product.available) {
+      return;
+    }
+
     saveCart(
-      updateQuantity(parseCart(getSnapshot()), id, change)
+      updateQuantity(currentCart, id, change)
     );
   }
 
   function remove(id: string) {
+    if (loading || error) return;
+
     saveCart(
-      parseCart(getSnapshot()).filter(
-        (item) => item.id !== id
-      )
+      reconcileCart(
+        getSnapshot(),
+        products
+      ).filter((item) => item.id !== id)
     );
   }
 
@@ -128,8 +161,88 @@ export function useCart() {
     saveCart([]);
   }
 
+  async function verifyCart(): Promise<string | null> {
+    const originalSnapshot = getSnapshot();
+
+    if (originalSnapshot !== snapshot) {
+      return "Your cart has changed. Please review it again.";
+    }
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, 8000);
+
+    try {
+      const response = await fetch("/api/products", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to verify products.");
+      }
+
+      const data = await response.json();
+
+      if (!Array.isArray(data.products)) {
+        throw new Error("Invalid product response.");
+      }
+
+      if (getSnapshot() !== originalSnapshot) {
+        return "Your cart has changed. Please review it again.";
+      }
+
+      const latestCart = reconcileCart(
+        originalSnapshot,
+        data.products
+      );
+
+      if (
+        latestCart.length === 0 ||
+        latestCart.some(
+          (item) => !item.product.available
+        )
+      ) {
+        reload();
+
+        return "Some products are no longer available. Please review your cart.";
+      }
+
+      const cartChanged =
+        latestCart.length !== cart.length ||
+        latestCart.some(
+          (item, index) =>
+            item.id !== cart[index]?.id ||
+            item.quantity !== cart[index]?.quantity ||
+            item.product.priceInSen !==
+              cart[index]?.product.priceInSen
+        );
+
+      if (cartChanged) {
+        reload();
+
+        return "Your product details or prices have changed. Please review your cart.";
+      }
+
+      return null;
+    } catch {
+      return "Unable to verify your cart. Please try again.";
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   return {
+    products,
+    loading,
+    error,
+    reload,
     cart,
+    unavailableItems,
+    hasUnavailableItems,
+    verifyCart,
     add,
     changeQuantity,
     remove,
