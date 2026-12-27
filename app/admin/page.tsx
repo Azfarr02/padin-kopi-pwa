@@ -167,6 +167,22 @@ async function AdminDashboard() {
           </Link>
         </section>
       </div>
+      <section className="mt-6 rounded-2xl border border-border bg-card p-6">
+      <h2 className="font-serif text-2xl font-semibold">
+        Sales analytics
+      </h2>
+
+      <p className="mt-2 text-sm text-muted-foreground">
+        Monitor revenue, paid orders and best-selling drinks.
+      </p>
+
+      <Link
+        href="/admin/analytics"
+       className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+      >
+        View analytics
+      </Link>
+    </section>
     </main>
   );
 }
