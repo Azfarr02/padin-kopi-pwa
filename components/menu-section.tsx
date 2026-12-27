@@ -13,7 +13,7 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import { formatPrice } from "@/lib/menu";
+import { formatPrice, groupProducts } from "@/lib/menu";
 import { useLanguage } from "@/hooks/use-language";
 import { menuCopy } from "@/lib/menu-i18n";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,17 +50,13 @@ export default function MenuSection() {
         {copy.title}
       </h2>
 
-      <p className="mt-2 text-sm text-muted-foreground">
-        {copy.description}
-      </p>
-
       {loading ? (
         <div
           role="status"
           aria-label={copy.loading}
           className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"
         >
-          {[1, 2, 3].map((index) => (
+          {[1, 2, 3, 4].map((index) => (
             <div
               key={index}
               className="space-y-4 rounded-xl border border-border bg-card p-5"
@@ -95,10 +91,10 @@ export default function MenuSection() {
         </p>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {products.map((product) => (
+          {groupProducts(products).map((group) => (
             <ProductCard
-              key={product.id}
-              product={product}
+              key={group.id}
+              group={group}
               onAdd={add}
             />
           ))}

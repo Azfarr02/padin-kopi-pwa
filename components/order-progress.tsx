@@ -1,4 +1,8 @@
+"use client";
+
 import { Check, Circle, Clock3 } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
+import { customerText } from "@/lib/customer-i18n";
 
 const steps = [
   { status: "awaiting_payment", label: "Awaiting payment" },
@@ -16,12 +20,15 @@ export default function OrderProgress({
   status: string;
   isTest: boolean;
 }) {
+  const { language } = useLanguage();
+  const t = (text: string) => customerText(language, text);
+
   if (status === "cancelled") {
     return (
-      <section className="mt-5 rounded-xl border border-border p-5">
-        <h2 className="font-serif text-xl font-semibold">Order cancelled</h2>
+      <section lang={language} className="mt-5 rounded-xl border border-border p-5">
+        <h2 className="font-serif text-xl font-semibold">{t("Order cancelled")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Contact the stall if you need assistance with an earlier payment.
+          {t("Contact the stall if you need assistance with an earlier payment.")}
         </p>
       </section>
     );
@@ -34,10 +41,10 @@ export default function OrderProgress({
   if (index < 0) return null;
 
   return (
-    <section aria-label="Order progress" className="mt-5 rounded-2xl border border-border bg-card p-5">
-      <h2 className="font-serif text-2xl font-semibold">Order progress</h2>
+    <section lang={language} aria-label={t("Order progress")} className="mt-5 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-serif text-2xl font-semibold">{t("Order progress")}</h2>
 
-      {isTest && <p className="mt-2 text-xs text-muted-foreground">Simulated order status.</p>}
+      {isTest && <p className="mt-2 text-xs text-muted-foreground">{t("Simulated order status.")}</p>}
 
       <ol className="mt-5 space-y-4">
         {steps.map((step, i) => {
@@ -53,7 +60,7 @@ export default function OrderProgress({
                 (done ? "bg-green-100 text-green-800" : current ? "bg-primary text-primary-foreground" : "bg-muted")}>
                 {done ? <Check className="h-4 w-4" /> : current ? <Clock3 className="h-4 w-4" /> : <Circle className="h-3 w-3" />}
               </span>
-              <span>{step.label}</span>
+              <span>{t(step.label)}</span>
             </li>
           );
         })}
@@ -61,19 +68,19 @@ export default function OrderProgress({
 
       {status === "payment_rejected" && (
         <p role="status" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          Payment was not verified. If you already transferred money, do not pay again. Contact the stall or submit the correct receipt.
+          {t("Payment was not verified. If you already transferred money, do not pay again. Contact the stall or submit the correct receipt.")}
         </p>
       )}
 
       {status === "ready" && (
         <p role="status" className="mt-5 rounded-xl bg-green-100 p-4 text-sm font-semibold text-green-900">
-          {isTest ? "Test order is marked ready." : "Your drinks are ready. Show your queue number at the stall."}
+          {isTest ? t("Test order is marked ready.") : t("Your drinks are ready. Show your queue number at the stall.")}
         </p>
       )}
 
       {status === "completed" && (
         <p role="status" className="mt-5 rounded-xl bg-green-100 p-4 text-sm font-semibold text-green-900">
-          {isTest ? "Test order completed." : "Thank you for ordering with us!"}
+          {isTest ? t("Test order completed.") : t("Thank you for ordering with us!")}
         </p>
       )}
     </section>

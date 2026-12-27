@@ -6,6 +6,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, CheckCircle2, Clock3, LoaderCircle, Upload, QrCode } from "lucide-react";
 import { formatPrice } from "@/lib/menu";
+import { useLanguage } from "@/hooks/use-language";
+import LanguageSwitcher from "@/components/language-switcher";
+import { customerText, customerTextLanguage } from "@/lib/customer-i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrderRealtime } from "@/hooks/use-order-realtime";
 import OrderProgress from "@/components/order-progress";
@@ -47,6 +50,9 @@ function paymentLabel(status: string) {
 }
 
 export default function PaymentPage() {
+  const { language } = useLanguage();
+  const t = (text: string) => customerText(language, text);
+
   const rawReceipt = useSyncExternalStore(
     subscribeReceipt,
     getReceiptSnapshot,
@@ -222,37 +228,39 @@ export default function PaymentPage() {
 
   if (!receipt) {
     return (
-      <main className="mx-auto min-h-svh max-w-lg px-5 py-12">
-        <h1 className="font-serif text-3xl font-semibold">No order found</h1>
+      <main lang={language} className="mx-auto min-h-svh max-w-lg px-5 py-12">
+        <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
+        <h1 className="font-serif text-3xl font-semibold">{t("No order found")}</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Open this page from the checkout in the same browser tab where you placed your order.
+          {t("Open this page from the checkout in the same browser tab where you placed your order.")}
         </p>
         <Link href="/" className="mt-6 inline-flex rounded-xl bg-primary px-5 py-3 text-primary-foreground">
-          Back to menu
+          {t("Back to menu")}
         </Link>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto min-h-svh max-w-lg px-5 py-8">
+    <main lang={language} className="mx-auto min-h-svh max-w-lg px-5 py-8">
+      <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
       <Link href="/checkout" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" />
-        Back to order
+        {t("Back to order")}
       </Link>
 
-      <h1 className="mt-6 font-serif text-3xl font-semibold">DuitNow QR payment</h1>
+      <h1 className="mt-6 font-serif text-3xl font-semibold">{t("DuitNow QR payment")}</h1>
 
       {!current ? (
         error ? (
           <div role="alert" className="mt-6 space-y-3 rounded-xl border border-border p-5">
-            <p className="text-sm">{error}</p>
+            <p lang={customerTextLanguage(language, error)} className="text-sm">{t(error)}</p>
             <button type="button" onClick={() => setAttempt((previous) => previous + 1)} className="rounded-lg bg-primary px-4 py-3 text-sm text-primary-foreground">
-              Try again
+              {t("Try again")}
             </button>
           </div>
         ) : (
-          <div role="status" aria-label="Loading payment details" className="mt-6 space-y-4">
+          <div role="status" aria-label={t("Loading payment details")} className="mt-6 space-y-4">
             <Skeleton className="h-28 w-full rounded-xl" />
             <Skeleton className="h-64 w-full rounded-xl" />
           </div>
@@ -261,21 +269,21 @@ export default function PaymentPage() {
         <>
           <section className="mt-6 rounded-2xl border border-border bg-card p-6 text-center">
             <p className="text-sm text-muted-foreground">
-              Queue {String(current.order.queueNumber).padStart(3, "0")}
+              {t("Queue")} {String(current.order.queueNumber).padStart(3, "0")}
             </p>
             <p className="mt-3 text-3xl font-bold tabular-nums">
               {formatPrice(current.order.totalInSen)}
             </p>
             <div role="status" className="mt-4 flex items-center justify-center gap-2 text-sm font-medium">
               <Clock3 className="h-4 w-4" />
-              {paymentLabel(current.order.status)}
+              {t(paymentLabel(current.order.status))}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              {finished ? "Order ended" : live ? "Live status updates" : "Status refreshes automatically"}
+              {finished ? t("Order ended") : live ? t("Live status updates") : t("Status refreshes automatically")}
             </p>
             {(current.mode === "test" || current.order.isTest) && (
               <p className="mt-3 rounded-md bg-amber-100 p-2 text-xs font-semibold text-amber-900">
-                Development test — no money should be transferred.
+                {t("Development test — no money should be transferred.")}
               </p>
             )}
           </section>
@@ -287,10 +295,10 @@ export default function PaymentPage() {
 
           {canSubmit && current.mode === "live" && current.qrPath && (
             <section className="mt-5 rounded-2xl border border-border bg-card p-5">
-              <div className="mx-auto w-fit rounded-lg bg-white p-4">
+              <div className="mx-auto w-fit max-w-full rounded-lg bg-white p-4">
                 <Image
                   src={current.qrPath}
-                  alt="Authorized merchant DuitNow QR code"
+                  alt={t("Authorized merchant DuitNow QR code")}
                   width={320}
                   height={320}
                   unoptimized
@@ -298,19 +306,19 @@ export default function PaymentPage() {
                 />
               </div>
               <p className="mt-4 text-center text-sm font-medium">
-                Verify recipient: {current.merchantName}
+                {t("Verify recipient:")} {current.merchantName}
               </p>
               <a href={current.qrPath} download className="mt-4 block text-center text-sm font-semibold underline underline-offset-4">
-                Save QR image
+                {t("Save QR image")}
               </a>
               <ol className="mt-5 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-                <li>Open a supported banking or e-wallet app.</li>
-                <li>Scan or import the QR image if your app supports it.</li>
-                <li>Verify the merchant name and pay the exact amount shown.</li>
-                <li>Return here and upload your payment receipt.</li>
+                <li>{t("Open a supported banking or e-wallet app.")}</li>
+                <li>{t("Scan or import the QR image if your app supports it.")}</li>
+                <li>{t("Verify the merchant name and pay the exact amount shown.")}</li>
+                <li>{t("Return here and upload your payment receipt.")}</li>
               </ol>
               <p className="mt-4 text-xs text-muted-foreground">
-                If you already paid, do not transfer again. Upload your existing receipt.
+                {t("If you already paid, do not transfer again. Upload your existing receipt.")}
               </p>
             </section>
           )}
@@ -318,9 +326,9 @@ export default function PaymentPage() {
           {canSubmit && current.mode === "test" && (
             <div className="mt-5 rounded-xl border border-border p-5 text-center">
               <QrCode className="mx-auto h-8 w-8 text-muted-foreground" />
-              <p className="mt-3 font-medium">Test receipt upload</p>
+              <p className="mt-3 font-medium">{t("Test receipt upload")}</p>
               <p className="mt-2 text-sm text-muted-foreground">
-                Use a dummy JPG or PNG image containing no bank details. No payment is requested.
+                {t("Use a dummy JPG or PNG image containing no bank details. No payment is requested.")}
               </p>
             </div>
           )}
@@ -329,10 +337,10 @@ export default function PaymentPage() {
             <form onSubmit={submitReceipt} className="mt-5 space-y-4 rounded-2xl border border-border bg-card p-5">
               <h2 className="flex items-center gap-2 font-serif text-xl font-semibold">
                 <Upload className="h-5 w-5" />
-                Upload receipt
+                {t("Upload receipt")}
               </h2>
               <label className="block text-sm font-medium">
-                Payment receipt
+                {t("Payment receipt")}
                 <input
                   type="file"
                   accept="image/png,image/jpeg"
@@ -344,40 +352,40 @@ export default function PaymentPage() {
                   className="mt-2 block w-full rounded-lg border border-input bg-background p-3 text-sm"
                 />
               </label>
-              <p className="text-xs text-muted-foreground">JPG or PNG, maximum 3 MB. Do not include unrelated financial information.</p>
+              <p className="text-xs text-muted-foreground">{t("JPG or PNG, maximum 3 MB. Do not include unrelated financial information.")}</p>
               <button
                 type="submit"
                 disabled={!file || uploading}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground disabled:opacity-50"
               >
                 {uploading && <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />}
-                {uploading ? "Submitting..." : "Submit receipt"}
+                {uploading ? t("Submitting...") : t("Submit receipt")}
               </button>
             </form>
           )}
 
           {current.order.status === "payment_submitted" && (
             <div role="status" className="mt-5 rounded-xl bg-amber-50 p-5 text-sm text-amber-900">
-              <p className="font-semibold">Receipt received</p>
-              <p className="mt-2">Please wait while the owner verifies the actual transaction. Do not transfer again.</p>
+              <p className="font-semibold">{t("Receipt received")}</p>
+              <p className="mt-2">{t("Please wait while the owner verifies the actual transaction. Do not transfer again.")}</p>
             </div>
           )}
 
           {["confirmed", "preparing", "ready", "completed"].includes(current.order.status) && (
             <div role="status" className="mt-5 flex items-center gap-3 rounded-xl bg-green-50 p-5 text-sm text-green-800">
               <CheckCircle2 className="h-6 w-6 shrink-0" />
-              {current.order.isTest ? "Test order verification recorded." : "Your payment has been verified."}
+              {current.order.isTest ? t("Test order verification recorded.") : t("Your payment has been verified.")}
             </div>
           )}
 
           {current.mode === "disabled" && ["awaiting_payment", "payment_rejected"].includes(current.order.status) && (
             <p className="mt-5 rounded-xl border border-border p-5 text-sm">
-              Payment is not enabled. Do not transfer money yet.
+              {t("Payment is not enabled. Do not transfer money yet.")}
             </p>
           )}
 
           {notice && ["awaiting_payment", "payment_rejected", "payment_submitted"].includes(current.order.status) && (
-            <p role="status" className="mt-4 rounded-lg bg-muted p-3 text-sm">{notice}</p>
+            <p role="status" lang={customerTextLanguage(language, notice)} className="mt-4 rounded-lg bg-muted p-3 text-sm">{t(notice)}</p>
           )}
         </>
       )}

@@ -14,7 +14,11 @@ export async function GET() {
         description_en,
         description_ms,
         price_in_sen,
-        is_available
+        is_available,
+        drink_key,
+        packaging,
+        variation,
+        image_path
       `)
       .eq("is_active", true)
       .order("sort_order", { ascending: true })
@@ -35,6 +39,13 @@ export async function GET() {
       descriptionMs: item.description_ms ?? "",
       priceInSen: item.price_in_sen,
       available: item.is_available,
+      drinkKey: item.drink_key ?? undefined,
+      packaging: item.packaging ?? undefined,
+      variation: item.variation ?? undefined,
+      imagePath: typeof item.image_path === "string" &&
+        /^\/products\/[a-z0-9-]+\.webp$/.test(item.image_path)
+        ? item.image_path
+        : undefined,
     }));
 
     return NextResponse.json(

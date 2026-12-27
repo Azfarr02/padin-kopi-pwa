@@ -13,6 +13,10 @@ import {
 import { useCart } from "@/hooks/use-cart";
 import { useStoreAvailability } from "@/hooks/use-store-availability";
 import { formatPrice } from "@/lib/menu";
+import { useLanguage } from "@/hooks/use-language";
+import LanguageSwitcher from "@/components/language-switcher";
+import { customerText, customerTextLanguage, pickupLabel } from "@/lib/customer-i18n";
+import { menuCopy } from "@/lib/menu-i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getReceiptSnapshot,
@@ -26,6 +30,9 @@ import {
 
 
 export default function CheckoutPage() {
+  const { language } = useLanguage();
+  const t = (text: string) => customerText(language, text);
+
   const {
     cart,
     total,
@@ -206,36 +213,39 @@ export default function CheckoutPage() {
 
   if (receipt) {
     return (
-      <main className="mx-auto min-h-svh max-w-2xl px-5 py-12">
+      <main lang={language} className="mx-auto min-h-svh max-w-2xl px-5 py-12">
+        <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
         <div className="rounded-2xl border border-border bg-card p-6 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
           <h1 className="mt-5 font-serif text-3xl font-semibold">
-            Order created
+            {t("Order created")}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your order has been saved. Payment is not yet verified.
+            {t("Your order has been saved. View payment for its current status.")}
           </p>
           <div className="mt-6 rounded-xl bg-muted p-5">
-            <p className="text-sm text-muted-foreground">Queue number</p>
+            <p className="text-sm text-muted-foreground">{t("Queue number")}</p>
             <p className="mt-2 text-5xl font-bold tabular-nums">
               {String(receipt.queueNumber).padStart(3, "0")}
             </p>
             <p className="mt-4 text-sm font-medium">
-              Total: {formatPrice(receipt.totalInSen)}
+              {t("Total:")} {formatPrice(receipt.totalInSen)}
             </p>
           </div>
           <p className="mt-4 break-words text-xs text-muted-foreground">
-            Order ID: {receipt.orderId}
-          </p>
-          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            Payment instructions are not available yet. This is an unpaid
-            development order. Do not transfer money until payment is configured.
+            {t("Order ID:")} {receipt.orderId}
           </p>
           <Link
-            href="/"
-            className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground"
+            href="/payment"
+            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground motion-safe:active:scale-[0.97]"
           >
-            Back to menu
+            {t("View payment")}
+          </Link>
+          <Link
+            href="/"
+            className="mt-4 inline-block text-sm text-muted-foreground hover:text-foreground"
+          >
+            {t("Back to menu")}
           </Link>
         </div>
       </main>
@@ -244,16 +254,17 @@ export default function CheckoutPage() {
 
   if (loading) {
     return (
-      <main
+      <main lang={language}
         aria-busy="true"
         className="mx-auto min-h-svh max-w-2xl px-5 py-8"
       >
+        <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
         <Link
           href="/#cart"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to cart
+          {t("Back to cart")}
         </Link>
 
         <Skeleton className="mt-6 h-10 w-40" />
@@ -262,7 +273,7 @@ export default function CheckoutPage() {
           role="status"
           className="mt-4 text-sm text-muted-foreground"
         >
-          Loading order details...
+          {t("Loading order details...")}
         </p>
 
         <div className="mt-6 space-y-5">
@@ -276,25 +287,27 @@ export default function CheckoutPage() {
 
   if (error) {
     return (
-      <main className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+      <main lang={language} className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+        <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
         <Link
           href="/#cart"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to cart
+          {t("Back to cart")}
         </Link>
 
         <div className="mt-6 rounded-xl border border-border bg-card p-6">
           <h1 className="font-serif text-2xl font-semibold">
-            Unable to load checkout
+            {t("Unable to load checkout")}
           </h1>
 
           <p
             role="alert"
+            lang={customerTextLanguage(language, error)}
             className="mt-3 text-sm text-muted-foreground"
           >
-            {error}
+            {t(error)}
           </p>
 
           <button
@@ -302,7 +315,7 @@ export default function CheckoutPage() {
             onClick={reload}
             className="mt-5 rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground"
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
       </main>
@@ -310,21 +323,22 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+    <main lang={language} className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+      <div className="mb-4 flex justify-end"><LanguageSwitcher /></div>
       <Link
         href="/#cart"
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to cart
+        {t("Back to cart")}
       </Link>
 
       <h1 className="mt-6 font-serif text-4xl font-semibold">
-        Checkout
+        {t("Checkout")}
       </h1>
 
       <p className="mt-2 text-sm text-muted-foreground">
-        Complete your details and select a pickup time.
+        {t("Complete your details and select a pickup time.")}
       </p>
 
       {storeLoading && (
@@ -333,7 +347,7 @@ export default function CheckoutPage() {
           className="mt-6 flex items-center gap-3 rounded-xl border border-border p-4"
         >
           <LoaderCircle className="h-5 w-5 motion-safe:animate-spin" />
-          <p className="text-sm">Checking store availability...</p>
+          <p className="text-sm">{t("Checking store availability...")}</p>
         </div>
       )}
 
@@ -343,17 +357,17 @@ export default function CheckoutPage() {
           className="mt-6 rounded-xl bg-red-50 p-4 text-red-800"
         >
           <p className="font-medium">
-            Unable to verify store availability
+            {t("Unable to verify store availability")}
           </p>
           <p className="mt-1 text-sm">
-            Please try again before reviewing your order.
+            {t("Please try again before reviewing your order.")}
           </p>
           <button
             type="button"
             onClick={() => void refresh()}
             className="mt-3 text-sm font-semibold underline"
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
       )}
@@ -367,13 +381,13 @@ export default function CheckoutPage() {
           <div>
             <p className="font-medium">
               {availability.status === "paused"
-                ? "Temporarily closed"
-                : "Currently closed"}
+                ? t("Temporarily closed")
+                : t("Currently closed")}
             </p>
             <p className="mt-1 text-sm">
               {availability.status === "paused"
-                ? "We are temporarily not accepting new orders."
-                : "Ordering is available from 11:30 AM to 5:30 PM, except Fridays."}
+                ? t("We are temporarily not accepting new orders.")
+                : t("Ordering is available from 11:30 AM to 5:30 PM, except Fridays.")}
             </p>
           </div>
         </div>
@@ -385,16 +399,16 @@ export default function CheckoutPage() {
           className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800"
         >
           <p className="font-semibold">
-            Some products are unavailable.
+            {t("Some products are unavailable.")}
           </p>
           <p className="mt-1">
-            Please remove unavailable drinks from your cart before continuing.
+            {t("Please remove unavailable drinks from your cart before continuing.")}
           </p>
           <Link
             href="/#cart"
             className="mt-3 inline-block font-medium underline underline-offset-4"
           >
-            Return to cart
+            {t("Return to cart")}
           </Link>
         </div>
       )}
@@ -418,12 +432,12 @@ export default function CheckoutPage() {
         >
           <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="font-serif text-2xl font-semibold">
-              Customer details
+              {t("Customer details")}
             </h2>
 
             <div className="mt-5 space-y-4">
               <label className="block text-sm font-medium">
-                Full name
+                {t("Full name")}
 
                 <input
                   type="text"
@@ -434,13 +448,13 @@ export default function CheckoutPage() {
                   autoComplete="name"
                   maxLength={100}
                   required
-                  placeholder="Enter your name"
+                  placeholder={t("Enter your name")}
                   className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
                 />
               </label>
 
               <label className="block text-sm font-medium">
-                Phone number
+                {t("Phone number")}
 
                 <input
                   type="tel"
@@ -460,11 +474,11 @@ export default function CheckoutPage() {
 
           <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="font-serif text-2xl font-semibold">
-              Pickup time
+              {t("Pickup time")}
             </h2>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Same-day pickup only.
+              {t("Same-day pickup only.")}
             </p>
 
             <div className="mt-5 space-y-4 text-sm">
@@ -477,7 +491,7 @@ export default function CheckoutPage() {
                   className="h-5 w-5 accent-primary"
                 />
 
-                As soon as possible
+                {t("As soon as possible")}
               </label>
 
               <label className="flex cursor-pointer items-center gap-3">
@@ -491,12 +505,12 @@ export default function CheckoutPage() {
                   className="h-5 w-5 accent-primary"
                 />
 
-                Schedule pickup
+                {t("Schedule pickup")}
               </label>
 
               {pickupMode === "scheduled" && (
                 <label className="block font-medium">
-                  Available time
+                  {t("Available time")}
 
                   <select
                     required
@@ -507,7 +521,7 @@ export default function CheckoutPage() {
                     className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
                   >
                     <option value="">
-                      Select pickup time
+                      {t("Select pickup time")}
                     </option>
 
                     {slots.map((slot) => (
@@ -515,7 +529,7 @@ export default function CheckoutPage() {
                         key={slot.value}
                         value={slot.value}
                       >
-                        {slot.label}
+                        {pickupLabel(language, slot)}
                       </option>
                     ))}
                   </select>
@@ -528,16 +542,16 @@ export default function CheckoutPage() {
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold">
             <ShoppingBag className="h-5 w-5" />
-            Order summary
+            {t("Order summary")}
           </h2>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            {itemCount} items
+            {menuCopy[language].itemCount(itemCount)}
           </p>
 
           {cart.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">
-              Your cart is empty.
+              {t("Your cart is empty.")}
             </p>
           ) : (
             <div className="mt-4 divide-y divide-border">
@@ -553,20 +567,20 @@ export default function CheckoutPage() {
 
                     {!item.product.available && (
                       <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
-                        Sold out
+                        {t("Sold out")}
                       </span>
                     )}
 
                     <p className="mt-1 text-xs text-muted-foreground">
                       {item.preferences.lessIce
-                        ? "Less ice"
-                        : "Normal ice"}
+                        ? t("Less ice")
+                        : t("Normal ice")}
 
                       {" · "}
 
                       {item.preferences.lessSweet
-                        ? "Less sweet"
-                        : "Normal sweet"}
+                        ? t("Less sweet")
+                        : t("Normal sweet")}
                     </p>
                   </div>
 
@@ -582,7 +596,7 @@ export default function CheckoutPage() {
           )}
 
           <div className="mt-4 flex justify-between border-t border-border pt-4">
-            <span className="font-medium">Total</span>
+            <span className="font-medium">{t("Total")}</span>
 
             <span className="text-xl font-bold tabular-nums">
               {formatPrice(total)}
@@ -593,9 +607,10 @@ export default function CheckoutPage() {
         {message && (
           <p
             role="alert"
+            lang={customerTextLanguage(language, message)}
             className="text-sm text-red-700"
           >
-            {message}
+            {t(message)}
           </p>
         )}
 
@@ -609,8 +624,7 @@ export default function CheckoutPage() {
             role="status"
             className="rounded-xl bg-green-50 p-4 text-sm text-green-800"
           >
-            Checkout details validated. Select Place order to save your order.
-            No payment will be collected yet.
+            {t("Checkout details validated. Select Place order to save your order. No payment will be collected yet.")}
           </div>
         )}
 
@@ -632,10 +646,10 @@ export default function CheckoutPage() {
             <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />
           )}
           {submitting
-            ? "Processing..."
+            ? t("Processing...")
             : reviewedKey === reviewKey
-              ? "Place order"
-              : "Review order"}
+              ? t("Place order")
+              : t("Review order")}
         </button>
       </form>
     </main>
