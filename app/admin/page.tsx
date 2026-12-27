@@ -1,17 +1,24 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import StoreControls from "@/components/store-controls";
+import { connection } from "next/server";
 import Link from "next/link";
 import {
   Coffee,
   LogOut,
   ShieldCheck,
+  Package,
+  ShoppingBag,
+  ArrowUpRight,
 } from "lucide-react";
+
+import StoreControls from "@/components/store-controls";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/app/login/actions";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function AdminDashboard() {
+  await connection();
+
   const supabase = await createClient();
 
   const {
@@ -48,50 +55,19 @@ async function AdminDashboard() {
             Sign out
           </button>
         </form>
-        <section className="mt-6 rounded-2xl border border-border bg-card p-6">
-        <h2 className="font-serif text-2xl font-semibold">
-          Product management
-        </h2>
-
-        <p className="mt-2 text-sm text-muted-foreground">
-          Manage drink availability and sold-out products.
-        </p>
-
-        <Link
-          href="/admin/products"
-          className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-safe:active:scale-[0.97]"
-        >
-          Manage products
-       </Link>
-      </section>
-      <section className="mt-6 rounded-2xl border border-border bg-card p-6">
-        <h2 className="font-serif text-2xl font-semibold">
-          Order management
-        </h2>
-
-        <p className="mt-2 text-sm text-muted-foreground">
-          View incoming orders, verify payments and
-          manage order preparation.
-        </p>
-
-        <Link
-          href="/admin/orders"
-          className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          Manage orders
-        </Link>
-      </section>
       </main>
     );
   }
 
-  const { data: storeSettings } = await supabase
-  .from("store_settings")
-  .select("accepting_orders")
-  .eq("id", 1)
-  .single();
+  const { data: storeSettings, error: storeError } =
+    await supabase
+      .from("store_settings")
+      .select("accepting_orders")
+      .eq("id", 1)
+      .single();
+
   return (
-    <main className="mx-auto max-w-6xl px-5 py-8">
+    <main className="mx-auto min-h-svh max-w-6xl px-5 py-8">
       <header className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Coffee className="h-7 w-7 text-primary" />
@@ -111,7 +87,7 @@ async function AdminDashboard() {
           <button
             type="submit"
             aria-label="Sign out"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-border"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted"
           >
             <LogOut className="h-5 w-5" />
           </button>
@@ -131,28 +107,84 @@ async function AdminDashboard() {
           Welcome, {profile.display_name || "Owner"}
         </h2>
 
-            <p className="mt-2 text-sm text-muted-foreground">
-              Manage your coffee stall from one place.
-            </p>
-          </section>
-          {storeSettings ? (
-      <StoreControls
+        <p className="mt-2 text-sm text-muted-foreground">
+          Manage your coffee stall from one place.
+        </p>
+      </section>
+
+      {!storeError && storeSettings ? (
+        <StoreControls
           acceptingOrders={storeSettings.accepting_orders}
-      />
-    ) : (
-      <p role="alert" className="mt-6 text-sm text-destructive">
-        Unable to load store settings.
-      </p>
-    )}
+        />
+      ) : (
+        <p
+          role="alert"
+          className="mt-6 rounded-xl border border-border p-4 text-sm text-destructive"
+        >
+          Unable to load store settings.
+        </p>
+      )}
+
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
+        <section className="flex flex-col rounded-2xl border border-border bg-card p-6">
+          <ShoppingBag className="h-7 w-7 text-primary" />
+
+          <h2 className="mt-4 font-serif text-2xl font-semibold">
+            Order management
+          </h2>
+
+          <p className="mt-2 flex-1 text-sm text-muted-foreground">
+            View incoming orders, verify payments and
+            manage order preparation.
+          </p>
+
+          <Link
+            href="/admin/orders"
+            className="mt-5 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-safe:active:scale-[0.97]"
+          >
+            Manage orders
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </section>
+
+        <section className="flex flex-col rounded-2xl border border-border bg-card p-6">
+          <Package className="h-7 w-7 text-primary" />
+
+          <h2 className="mt-4 font-serif text-2xl font-semibold">
+            Product management
+          </h2>
+
+          <p className="mt-2 flex-1 text-sm text-muted-foreground">
+            Manage drink availability and sold-out products.
+          </p>
+
+          <Link
+            href="/admin/products"
+            className="mt-5 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-safe:active:scale-[0.97]"
+          >
+            Manage products
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </section>
+      </div>
     </main>
   );
 }
 
 function DashboardSkeleton() {
   return (
-    <main className="mx-auto max-w-6xl space-y-8 px-5 py-8">
+    <main
+      aria-busy="true"
+      className="mx-auto max-w-6xl space-y-8 px-5 py-8"
+    >
       <Skeleton className="h-12 w-full" />
       <Skeleton className="h-48 w-full rounded-2xl" />
+      <Skeleton className="h-40 w-full rounded-2xl" />
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Skeleton className="h-48 w-full rounded-2xl" />
+        <Skeleton className="h-48 w-full rounded-2xl" />
+      </div>
     </main>
   );
 }
