@@ -1,8 +1,8 @@
-
 export interface Product {
   id: string;
   name: string;
   description: string;
+  descriptionMs?: string;
   priceInSen: number;
   available: boolean;
 }

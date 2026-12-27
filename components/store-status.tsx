@@ -1,18 +1,23 @@
 "use client";
 
+import { useLanguage } from "@/hooks/use-language";
+import { storeCopy } from "@/lib/menu-i18n";
 import { useStoreAvailability } from "@/hooks/use-store-availability";
 
 export default function StoreStatus() {
+  const { language } = useLanguage();
+  const copy = storeCopy[language];
   const { availability, loading, error } =
     useStoreAvailability();
 
   if (loading) {
     return (
       <span
+        lang={language}
         role="status"
         className="text-sm text-muted-foreground"
       >
-        Checking store status...
+        {copy.checking}
       </span>
     );
   }
@@ -20,10 +25,11 @@ export default function StoreStatus() {
   if (error || !availability) {
     return (
       <span
+        lang={language}
         role="status"
         className="text-sm text-muted-foreground"
       >
-        Store status unavailable
+        {copy.unavailable}
       </span>
     );
   }
@@ -32,13 +38,14 @@ export default function StoreStatus() {
 
   const label =
     availability.status === "paused"
-      ? "Temporarily closed"
+      ? copy.paused
       : isOpen
-        ? "Open now"
-        : "Currently closed";
+        ? copy.open
+        : copy.closed;
 
   return (
     <div
+      lang={language}
       role="status"
       className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${
         isOpen

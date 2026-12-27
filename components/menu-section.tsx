@@ -14,11 +14,15 @@ import {
   useReducedMotion,
 } from "motion/react";
 import { formatPrice } from "@/lib/menu";
+import { useLanguage } from "@/hooks/use-language";
+import { menuCopy } from "@/lib/menu-i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCart } from "@/hooks/use-cart";
 import ProductCard from "./product-card";
 
 export default function MenuSection() {
+  const { language } = useLanguage();
+  const copy = menuCopy[language];
   const {
     products,
     loading,
@@ -39,20 +43,21 @@ export default function MenuSection() {
   return (
     <section
       id="menu"
+      lang={language}
       className="scroll-mt-6 py-12 pb-32 sm:pb-12"
     >
       <h2 className="font-serif text-3xl font-semibold">
-        Our menu
+        {copy.title}
       </h2>
 
       <p className="mt-2 text-sm text-muted-foreground">
-        Sample menu for development.
+        {copy.description}
       </p>
 
       {loading ? (
         <div
           role="status"
-          aria-label="Loading menu"
+          aria-label={copy.loading}
           className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"
         >
           {[1, 2, 3].map((index) => (
@@ -73,7 +78,7 @@ export default function MenuSection() {
           className="mt-6 rounded-xl border border-border bg-card p-6 text-center"
         >
           <p className="text-sm text-muted-foreground">
-            {error}
+            {copy.error}
           </p>
 
           <button
@@ -81,12 +86,12 @@ export default function MenuSection() {
             onClick={reload}
             className="mt-4 rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground"
           >
-            Try again
+            {copy.retry}
           </button>
         </div>
       ) : products.length === 0 ? (
         <p className="mt-6 text-sm text-muted-foreground">
-          No products are currently available.
+          {copy.unavailable}
         </p>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -107,7 +112,7 @@ export default function MenuSection() {
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold">
             <ShoppingBag className="h-5 w-5" />
-            Your cart
+            {copy.cartTitle}
           </h2>
 
           {!loading && !error && (
@@ -115,7 +120,7 @@ export default function MenuSection() {
               aria-live="polite"
               className="whitespace-nowrap text-sm text-muted-foreground"
             >
-              {itemCount} items
+              {copy.itemCount(itemCount)}
             </span>
           )}
         </div>
@@ -128,11 +133,11 @@ export default function MenuSection() {
           </div>
         ) : error ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            Your cart will be available once the menu loads.
+            {copy.cartUnavailable}
           </p>
         ) : cart.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            Your cart is empty.
+            {copy.empty}
           </p>
         ) : (
           <>
@@ -166,19 +171,19 @@ export default function MenuSection() {
                         </h3>
                         {!item.product.available && (
                           <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
-                            Sold out
+                            {copy.soldOut}
                           </span>
                         )}
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.preferences.lessIce
-                            ? "Less ice"
-                            : "Normal ice"}
+                            ? copy.lessIce
+                            : copy.normalIce}
 
                           {" · "}
 
                           {item.preferences.lessSweet
-                            ? "Less sweet"
-                            : "Normal sweet"}
+                            ? copy.lessSweet
+                            : copy.normalSweet}
                         </p>
                       </div>
 
@@ -193,7 +198,7 @@ export default function MenuSection() {
                     <div className="mt-3 flex items-center gap-3">
                       <button
                         type="button"
-                        aria-label={`Decrease ${item.product.name} quantity`}
+                        aria-label={copy.decrease(item.product.name)}
                         onClick={() =>
                           changeQuantity(item.id, -1)
                         }
@@ -208,7 +213,7 @@ export default function MenuSection() {
 
                       <button
                         type="button"
-                        aria-label={`Increase ${item.product.name} quantity`}
+                        aria-label={copy.increase(item.product.name)}
                         disabled={!item.product.available}
                         onClick={() =>
                           changeQuantity(item.id, 1)
@@ -220,7 +225,7 @@ export default function MenuSection() {
 
                       <button
                         type="button"
-                        aria-label={`Remove ${item.product.name}`}
+                        aria-label={copy.remove(item.product.name)}
                         onClick={() => remove(item.id)}
                         className="ml-auto flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-destructive"
                       >
@@ -234,7 +239,7 @@ export default function MenuSection() {
 
             <div className="mt-4 flex items-center justify-between border-t border-border pt-5">
               <span className="font-medium">
-                Subtotal
+                {copy.subtotal}
               </span>
 
               <span className="text-xl font-bold tabular-nums">
@@ -247,7 +252,7 @@ export default function MenuSection() {
               onClick={clear}
               className="mt-5 text-sm text-muted-foreground underline underline-offset-4 hover:text-destructive"
             >
-              Empty cart
+              {copy.clear}
             </button>
 
             {hasUnavailableItems ? (
@@ -256,8 +261,7 @@ export default function MenuSection() {
                   role="alert"
                   className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
                 >
-                  Remove unavailable products before continuing
-                  to checkout.
+                  {copy.removeUnavailable}
                 </p>
 
                 <button
@@ -265,15 +269,15 @@ export default function MenuSection() {
                   disabled
                   className="min-h-12 w-full cursor-not-allowed rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground opacity-50"
                 >
-                  Proceed to checkout
+                  {copy.checkout}
                 </button>
               </div>
             ) : (
               <Link
                 href="/checkout"
-                className="mt-5 flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-safe:active:scale-[0.97]"
+                className="mt-5 flex min-h-12 w-full items-center justify-center text-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-safe:active:scale-[0.97]"
               >
-                Proceed to checkout
+                {copy.checkout}
               </Link>
             )}
           </>
@@ -305,16 +309,16 @@ export default function MenuSection() {
               href="#cart"
               className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-primary px-5 py-3 text-primary-foreground"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <ShoppingBag className="h-5 w-5" />
 
                 <div>
                   <p className="text-sm font-semibold">
-                    View cart
+                    {copy.viewCart}
                   </p>
 
                   <p className="text-xs opacity-80">
-                    {itemCount} items
+                    {copy.itemCount(itemCount)}
                   </p>
                 </div>
               </div>
