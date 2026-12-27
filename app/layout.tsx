@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
+import PwaRegister from "@/components/pwa-register";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -42,7 +43,8 @@ export default function RootLayout({
       lang="en"
       className={`${jakarta.variable} ${fraunces.variable}`}
     >
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">{children}
+<PwaRegister /></body>
     </html>
   );
 }

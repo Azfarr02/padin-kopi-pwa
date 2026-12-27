@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyAdminsOfReceipt } from "@/lib/notify-admins";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
@@ -312,6 +313,28 @@ export async function POST(request: Request) {
       // request might already have recorded it. Orphan cleanup is a later task.
       console.error("Receipt recording failed:", error.code);
       return fail("Unable to confirm receipt submission. Retry using the same image.", 503);
+    }
+
+    // Dispatch after the response so external push services cannot delay
+    // or invalidate receipt submission. The database claim prevents duplicates.
+    const receiptId = data?.receiptId;
+    if (
+      typeof receiptId === "string" &&
+      UUID_V4.test(receiptId) &&
+      data?.receiptStatus === "submitted" &&
+      data?.orderStatus === "payment_submitted"
+    ) {
+      try {
+        after(async () => {
+          try {
+            await notifyAdminsOfReceipt(service, receiptId);
+          } catch {
+            console.error("Receipt notification processing failed.");
+          }
+        });
+      } catch {
+        console.error("Unable to schedule receipt notification.");
+      }
     }
 
     return NextResponse.json({ receipt: data }, { headers });

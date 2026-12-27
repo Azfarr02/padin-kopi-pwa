@@ -7,6 +7,8 @@ import { formatPrice } from "@/lib/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import AdminOrderControls from "@/components/admin-order-controls";
 import AdminOrderRefresh from "@/components/admin-order-refresh";
+import AdminPushNotifications from "@/components/admin-push-notifications";
+import { connection } from "next/server";
 
 const PAGE_SIZE = 15;
 
@@ -62,6 +64,8 @@ function href(view: string, page: number) {
 }
 
 async function OrdersContent({ searchParams }: { searchParams: Params }) {
+  await connection();
+
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) redirect("/login");
@@ -104,6 +108,7 @@ async function OrdersContent({ searchParams }: { searchParams: Params }) {
         <h1 className="font-serif text-3xl font-semibold">Orders</h1>
         <AdminOrderRefresh />
       </header>
+      <AdminPushNotifications />
 
       <nav aria-label="Filter orders" className="mt-5 grid grid-cols-3 gap-2">
         {([
@@ -159,6 +164,7 @@ async function OrdersContent({ searchParams }: { searchParams: Params }) {
                     {order.is_test && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">TEST</span>}
                   </div>
                 </header>
+                <AdminPushNotifications />
 
                 <div className="mt-4 space-y-1 rounded-lg bg-muted p-3 text-sm">
                   <p>Pickup: <span className="font-medium">
