@@ -1,3 +1,4 @@
+import Image from "next/image";
 import StoreStatus from "@/components/store-status";
 import MenuSection from "@/components/menu-section";
 import HomeIntro from "@/components/home-intro";
@@ -8,12 +9,17 @@ export default function Home() {
     <div className="min-h-svh bg-background text-foreground">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-5">
-          <div>
-            <h1 className="font-serif text-2xl font-bold">
-              Pa&apos;din
-            </h1>
-            <p className="text-xs text-muted-foreground">Kopi Ais Nilai</p>
-          </div>
+          <h1 className="shrink-0">
+            <Image
+              src="/brand/padin-logo.webp"
+              alt="Pa’din Kopi Ais Nilai"
+              width={576}
+              height={384}
+              loading="eager"
+              unoptimized
+              className="h-auto w-28 sm:w-36"
+            />
+          </h1>
 
           <div className="flex flex-wrap items-center gap-2">
             <LanguageSwitcher />

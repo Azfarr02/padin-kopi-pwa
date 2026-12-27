@@ -31,6 +31,8 @@ const labels = {
     cup: "Cup",
     cupOnly: "Cheese Bakar is available in a cup only.",
     unavailable: "Not available",
+    normalPhoto: "Normal drink shown",
+    photoPending: "Photo coming soon",
   },
   ms: {
     variation: "Pilihan minuman",
@@ -43,6 +45,8 @@ const labels = {
     cup: "Cawan",
     cupOnly: "Cheese Bakar hanya tersedia dalam cawan.",
     unavailable: "Tidak tersedia",
+    normalPhoto: "Gambar minuman biasa",
+    photoPending: "Gambar akan datang",
   },
 } as const;
 
@@ -72,6 +76,13 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
     ? group.products.find((item) =>
         item.variation === variation && item.packaging === packaging)
     : first;
+  const referencePhoto = hasVariants && selected
+    ? group.products.find((item) =>
+        item.variation === "normal" && item.packaging === selected.packaging)
+    : undefined;
+  const imagePath = selected?.imagePath ?? referencePhoto?.imagePath;
+  const showingReference = !selected?.imagePath && Boolean(referencePhoto?.imagePath);
+
   const description =
     language === "ms"
       ? selected?.descriptionMs || selected?.description
@@ -90,18 +101,30 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
 
   return (
     <article lang={language} className="flex flex-col rounded-xl border border-border bg-card p-5">
-      {selected?.imagePath && (
-        <div className="relative mb-5 aspect-square overflow-hidden rounded-xl bg-muted">
-          <Image
-            src={selected.imagePath}
-            alt={selected.name}
-            fill
-            sizes="(max-width: 640px) 90vw, 45vw"
-            className="object-contain p-4"
-            unoptimized
-          />
+      <figure className="mb-5">
+        <div className="relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-[#f6eee4] to-[#e8d4ba]">
+          {imagePath ? (
+            <Image
+              src={imagePath}
+              alt={showingReference ? referencePhoto?.name ?? group.name : selected?.name ?? group.name}
+              fill
+              sizes="(max-width: 640px) 90vw, 45vw"
+              className="object-contain p-4"
+              loading="lazy"
+              unoptimized
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center p-4 text-center text-sm text-[#67503d]">
+              {label.photoPending}
+            </div>
+          )}
+          {showingReference && (
+            <p className="absolute inset-x-3 bottom-3 rounded-md bg-[#fffaf3]/95 px-3 py-2 text-center text-xs font-medium text-[#594333]">
+              {label.normalPhoto}
+            </p>
+          )}
         </div>
-      )}
+      </figure>
 
       <div className="flex items-start justify-between gap-3">
         <div>
