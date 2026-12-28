@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { validateContact } from "@/lib/account-fields";
 
 const MAX_BODY_BYTES = 16_384;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -84,6 +85,7 @@ function validateOrder(body: unknown) {
 
   const {
     requestId,
+    accountId,
     customerName,
     customerPhone,
     orderDate,
@@ -95,6 +97,8 @@ function validateOrder(body: unknown) {
   if (
     typeof requestId !== "string" ||
     !UUID_V4.test(requestId) ||
+    typeof accountId !== "string" ||
+    accountId.length !== 36 ||
     typeof customerName !== "string" ||
     customerName.trim().length < 2 ||
     customerName.trim().length > 100 ||
@@ -167,6 +171,7 @@ function validateOrder(body: unknown) {
 
   return {
     requestId: requestId.toLowerCase(),
+    accountId,
     customerName: customerName.trim(),
     customerPhone: phone,
     orderDate,
@@ -228,8 +233,35 @@ export async function POST(request: Request) {
     const authClient = await createClient();
     const { data: { user }, error: authError } = await authClient.auth.getUser();
 
-    if (authError && authError.name !== "AuthSessionMissingError") {
-      return failure("Unable to verify your session. Please sign in again.", 401);
+    if (authError || !user) {
+      return failure("Please sign in before ordering.", 401);
+    }
+
+    const { requestId, accountId, ...details } = input;
+
+    // accountId is a client-side consistency check, never the identity authority.
+    if (accountId !== user.id) {
+      return failure("Your account has changed. Return to checkout and try again.", 409);
+    }
+
+    const { data: profile, error: profileError } = await authClient
+      .from("profiles")
+      .select("role,display_name,phone")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile) {
+      return failure("Unable to verify your customer profile.", 503);
+    }
+    if (profile.role !== "customer") {
+      return failure("Please use a customer account to order.", 403);
+    }
+    const contact = validateContact(profile.display_name, profile.phone);
+    if (!contact) {
+      return failure("Complete your account profile before ordering.", 409);
+    }
+    if (input.customerName !== contact.displayName || input.customerPhone !== contact.phone) {
+      return failure("Your profile has changed. Refresh checkout before ordering.", 409);
     }
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -254,7 +286,8 @@ export async function POST(request: Request) {
       },
     });
 
-    const { requestId, ...details } = input;
+    // Keep the original transaction fingerprint format; the verified account
+    // is checked independently by create_order on idempotent retries.
 
     const [requestHash, fingerprint] = await Promise.all([
       sha256(requestId),
@@ -262,9 +295,9 @@ export async function POST(request: Request) {
     ]);
 
     const { data, error } = await service.rpc("create_order", {
-      p_customer_id: user?.id ?? null,
-      p_customer_name: details.customerName,
-      p_customer_phone: details.customerPhone,
+      p_customer_id: user.id,
+      p_customer_name: contact.displayName,
+      p_customer_phone: contact.phone,
       p_order_date: details.orderDate,
       p_pickup_mode: details.pickupMode,
       p_pickup_time: details.pickupTime,

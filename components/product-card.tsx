@@ -56,8 +56,8 @@ interface ProductCardProps {
 }
 
 function optionStyle(active: boolean) {
-  return "min-h-11 rounded-lg border px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 " +
-    (active ? "border-primary bg-primary/10 text-foreground" : "border-border hover:bg-muted");
+  return "min-h-11 rounded-xl border px-2.5 py-2 text-sm font-medium leading-snug transition-colors duration-200 motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 " +
+    (active ? "border-primary bg-primary/10 font-semibold text-foreground" : "border-border bg-card hover:bg-muted");
 }
 
 export default function ProductCard({ group, onAdd }: ProductCardProps) {
@@ -100,19 +100,27 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
   }
 
   return (
-    <article lang={language} className="flex flex-col rounded-xl border border-border bg-card p-5">
+    <article lang={language} className="flex h-full min-w-0 flex-col rounded-3xl border border-border bg-card p-4 shadow-[0_4px_18px_rgba(86,51,25,0.05)] sm:p-5">
       <figure className="mb-5">
-        <div className="relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-[#f6eee4] to-[#e8d4ba]">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_50%_30%,#faf0e1_0%,#e8d3b9_100%)]">
           {imagePath ? (
-            <Image
-              src={imagePath}
-              alt={showingReference ? referencePhoto?.name ?? group.name : selected?.name ?? group.name}
-              fill
-              sizes="(max-width: 640px) 90vw, 45vw"
-              className="object-contain p-4"
-              loading="lazy"
-              unoptimized
-            />
+            <motion.div
+              key={imagePath}
+              initial={reduceMotion ? false : { opacity: 0.75 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+              className="absolute inset-0"
+            >
+              <Image
+                src={imagePath}
+                alt={showingReference ? referencePhoto?.name ?? group.name : selected?.name ?? group.name}
+                fill
+                sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
+                className="object-contain p-3 drop-shadow-[0_10px_8px_rgba(86,51,25,0.12)]"
+                loading="lazy"
+                unoptimized
+              />
+            </motion.div>
           ) : (
             <div className="flex h-full items-center justify-center p-4 text-center text-sm text-[#67503d]">
               {label.photoPending}
@@ -126,20 +134,20 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
         </div>
       </figure>
 
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-serif text-2xl font-semibold">{group.name}</h3>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-serif text-2xl font-semibold tracking-tight">{group.name}</h3>
           {description && <p className="mt-2 text-sm text-muted-foreground">{description}</p>}
         </div>
-        <p aria-live="polite" className="shrink-0 whitespace-nowrap font-semibold tabular-nums">
+        <p aria-live="polite" className="shrink-0 whitespace-nowrap text-lg font-bold tabular-nums text-primary">
           {selected ? formatPrice(selected.priceInSen) : "—"}
         </p>
       </div>
 
       {hasVariants && (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 space-y-4 border-t border-border pt-4">
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">{label.variation}</legend>
+            <legend className="mb-2 text-sm font-semibold">{label.variation}</legend>
             <div className="grid grid-cols-2 gap-2">
               {variations.map((value) => (
                 <button
@@ -157,7 +165,7 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
           </fieldset>
 
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">{label.packaging}</legend>
+            <legend className="mb-2 text-sm font-semibold">{label.packaging}</legend>
             <div className="grid grid-cols-2 gap-2">
               {packagingOptions.map((value) => (
                 <button
@@ -180,14 +188,14 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
         </div>
       )}
 
-      <div className="mt-5 space-y-3 text-sm">
-        <label className="flex cursor-pointer items-center gap-3">
+      <div className="mt-4 grid gap-1 border-t border-border pt-3 text-sm sm:grid-cols-2">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
           <input type="checkbox" checked={lessIce}
             onChange={(event) => setLessIce(event.target.checked)}
             className="h-5 w-5 accent-primary" />
           {copy.lessIce}
         </label>
-        <label className="flex cursor-pointer items-center gap-3">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
           <input type="checkbox" checked={lessSweet}
             onChange={(event) => setLessSweet(event.target.checked)}
             className="h-5 w-5 accent-primary" />
@@ -195,6 +203,7 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
         </label>
       </div>
 
+      <div className="flex-1" aria-hidden="true" />
       <motion.button
         type="button"
         disabled={!selected?.available}
@@ -202,7 +211,7 @@ export default function ProductCard({ group, onAdd }: ProductCardProps) {
         onClick={() => {
           if (selected?.available) onAdd(selected, { lessIce, lessSweet });
         }}
-        className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-colors duration-200 hover:bg-[#4f2e1d] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {selected?.available && <Plus className="h-4 w-4" />}
         {!selected ? label.unavailable : selected.available ? copy.addToCart : copy.soldOut}

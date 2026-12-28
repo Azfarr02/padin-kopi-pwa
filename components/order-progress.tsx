@@ -25,7 +25,7 @@ export default function OrderProgress({
 
   if (status === "cancelled") {
     return (
-      <section lang={language} className="mt-5 rounded-xl border border-border p-5">
+      <section lang={language} className="rounded-3xl border border-border bg-card p-5 sm:p-6">
         <h2 className="font-serif text-xl font-semibold">{t("Order cancelled")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {t("Contact the stall if you need assistance with an earlier payment.")}
@@ -41,12 +41,12 @@ export default function OrderProgress({
   if (index < 0) return null;
 
   return (
-    <section lang={language} aria-label={t("Order progress")} className="mt-5 rounded-2xl border border-border bg-card p-5">
+    <section lang={language} aria-label={t("Order progress")} className="rounded-3xl border border-border bg-card p-5 sm:p-6">
       <h2 className="font-serif text-2xl font-semibold">{t("Order progress")}</h2>
 
-      {isTest && <p className="mt-2 text-xs text-muted-foreground">{t("Simulated order status.")}</p>}
+      {isTest && <p className="mt-2 text-sm text-muted-foreground">{t("Simulated order status.")}</p>}
 
-      <ol className="mt-5 space-y-4">
+      <ol className="mt-5">
         {steps.map((step, i) => {
           const done = i < index || (status === "completed" && i === index);
           const current = i === index;
@@ -54,13 +54,16 @@ export default function OrderProgress({
             <li
               key={step.status}
               aria-current={current ? "step" : undefined}
-              className={"flex items-center gap-3 text-sm " + (current ? "font-semibold" : done ? "text-foreground" : "text-muted-foreground")}
+              className={"relative flex items-start gap-3 pb-5 text-sm last:pb-0 " + (current ? "font-semibold" : done ? "text-foreground" : "text-muted-foreground")}
             >
-              <span className={"flex h-8 w-8 shrink-0 items-center justify-center rounded-full " +
+              {i < steps.length - 1 && (
+                <span aria-hidden="true" className={`absolute left-[15px] top-8 bottom-0 w-0.5 ${done ? "bg-green-300" : "bg-border"}`} />
+              )}
+              <span aria-hidden="true" className={"relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full " +
                 (done ? "bg-green-100 text-green-800" : current ? "bg-primary text-primary-foreground" : "bg-muted")}>
                 {done ? <Check className="h-4 w-4" /> : current ? <Clock3 className="h-4 w-4" /> : <Circle className="h-3 w-3" />}
               </span>
-              <span>{t(step.label)}</span>
+              <span className="pt-1.5">{t(step.label)}</span>
             </li>
           );
         })}

@@ -26,8 +26,26 @@ export type OrderReceipt = {
 
 export class OrderRejectedError extends Error {}
 
-const PENDING_KEY = "padin-pending-order-v1";
-const RECEIPT_KEY = "padin-order-receipt-v1";
+const PENDING_PREFIX = "padin-pending-order-v2:";
+const RECEIPT_PREFIX = "padin-order-receipt-v2:";
+let activeAccount: string | null = null;
+
+export function getActiveOrderAccount(): string | null {
+  return activeAccount;
+}
+
+export function activateOrderAccount(accountId: string) {
+  if (activeAccount === accountId) return;
+  activeAccount = accountId;
+  window.dispatchEvent(new Event(RECEIPT_EVENT));
+}
+
+function keys(accountId: string) {
+  return {
+    pending: PENDING_PREFIX + accountId,
+    receipt: RECEIPT_PREFIX + accountId,
+  };
+}
 const RECEIPT_EVENT = "padin-order-receipt-updated";
 
 async function fingerprint(value: string) {
@@ -44,7 +62,7 @@ async function fingerprint(value: string) {
 
 export function getReceiptSnapshot(): string | null {
   try {
-    return sessionStorage.getItem(RECEIPT_KEY);
+    return activeAccount ? sessionStorage.getItem(keys(activeAccount).receipt) : null;
   } catch {
     return null;
   }
@@ -89,7 +107,12 @@ export function parseReceipt(raw: string | null): OrderReceipt | null {
   }
 }
 
-export async function submitOrder(draft: OrderDraft): Promise<OrderReceipt> {
+export async function submitOrder(draft: OrderDraft, accountId: string): Promise<OrderReceipt> {
+  if (activeAccount !== accountId) {
+    throw new Error("Your account has changed. Return to checkout and try again.");
+  }
+
+  const { pending: PENDING_KEY, receipt: RECEIPT_KEY } = keys(accountId);
   const draftFingerprint = await fingerprint(JSON.stringify(draft));
 
   let requestId: string;
@@ -151,7 +174,7 @@ export async function submitOrder(draft: OrderDraft): Promise<OrderReceipt> {
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
       signal: controller.signal,
-      body: JSON.stringify({ ...draft, requestId }),
+      body: JSON.stringify({ ...draft, requestId, accountId }),
     });
 
     const result = await response.json();
@@ -191,6 +214,9 @@ export async function submitOrder(draft: OrderDraft): Promise<OrderReceipt> {
 
     window.dispatchEvent(new Event(RECEIPT_EVENT));
 
+    if (activeAccount !== accountId) {
+      throw new Error("Order saved. Switch back to the original account to view it.");
+    }
     return receipt;
   } catch (error) {
     if (controller.signal.aborted || error instanceof TypeError || error instanceof SyntaxError) {
@@ -202,5 +228,25 @@ export async function submitOrder(draft: OrderDraft): Promise<OrderReceipt> {
     throw error;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export function clearFinishedOrder(orderId: string, status: string): boolean {
+  if (!activeAccount || !["completed", "cancelled"].includes(status)) return false;
+  const { pending: PENDING_KEY, receipt: RECEIPT_KEY } = keys(activeAccount);
+  try {
+    const receipt = parseReceipt(sessionStorage.getItem(RECEIPT_KEY));
+    if (!receipt || receipt.orderId !== orderId) return false;
+    const saved = sessionStorage.getItem(PENDING_KEY);
+    if (saved) {
+      const pending = JSON.parse(saved);
+      if (pending.requestId !== receipt.requestId) return false;
+      sessionStorage.removeItem(PENDING_KEY);
+    }
+    sessionStorage.removeItem(RECEIPT_KEY);
+    window.dispatchEvent(new Event(RECEIPT_EVENT));
+    return true;
+  } catch {
+    return false;
   }
 }

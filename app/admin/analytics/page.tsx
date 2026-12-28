@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, CalendarDays, ChartColumn, Coffee, ReceiptText, Wallet } from "lucide-react";
+import { CalendarDays, ChartColumn, Coffee, ReceiptText, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/menu";
 import { getMalaysiaDateTime } from "@/lib/store-hours";
 import { Skeleton } from "@/components/ui/skeleton";
+import AdminShell from "@/components/admin-shell";
 import SalesChart, { type DailySales } from "@/components/sales-chart";
 
 type Params = Promise<{ from?: string | string[]; to?: string | string[] }>;
@@ -87,18 +88,15 @@ async function AnalyticsContent({ searchParams }: { searchParams: Params }) {
   const sales = !error && isSalesAnalytics(data) ? data : null;
 
   return (
-    <main className="mx-auto min-h-svh max-w-6xl px-5 py-8">
-      <Link href="/admin" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to dashboard
-      </Link>
-      <header className="mt-6">
-        <h1 className="font-serif text-3xl font-semibold">Sales analytics</h1>
+    <AdminShell active="analytics">
+      <header>
+        <h1 className="font-serif text-4xl font-semibold tracking-tight">Sales analytics</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Verified live payments by verification date, Malaysia time.
         </p>
       </header>
 
-      <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <section className="mt-6 rounded-3xl border border-border bg-card p-5">
         <h2 className="flex items-center gap-2 font-medium">
           <CalendarDays className="h-5 w-5" /> Date range
         </h2>
@@ -155,7 +153,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: Params }) {
         </section>
       ) : (
         <>
-          <section className="mt-6 rounded-2xl border border-border bg-primary p-5 text-primary-foreground">
+          <section className="mt-6 rounded-3xl border border-border bg-primary p-5 text-primary-foreground">
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-medium">Today&apos;s verified sales</span>
               <Wallet className="h-5 w-5" />
@@ -172,7 +170,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: Params }) {
               { label: "Paid cups", value: sales.cups.toLocaleString("en-MY"), Icon: Coffee },
               { label: "Average order", value: formatPrice(sales.paidOrders ? Math.round(sales.revenueInSen / sales.paidOrders) : 0), Icon: ChartColumn },
             ].map(({ label, value, Icon }) => (
-              <article key={label} className="min-w-0 rounded-xl border border-border bg-card p-4">
+              <article key={label} className="min-w-0 rounded-2xl border border-border bg-card p-4">
                 <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
                 <p className="mt-3 text-sm text-muted-foreground">{label}</p>
                 <p className="mt-1 break-words text-xl font-semibold tabular-nums">{value}</p>
@@ -181,7 +179,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: Params }) {
           </section>
 
           <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <section className="min-w-0 rounded-2xl border border-border bg-card p-5">
+            <section className="min-w-0 rounded-3xl border border-border bg-card p-5">
               <h2 className="font-serif text-2xl font-semibold">Daily sales</h2>
               {sales.paidOrders === 0 && (
                 <p role="status" className="mt-2 text-sm text-muted-foreground">
@@ -193,7 +191,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: Params }) {
               </div>
             </section>
 
-            <section className="min-w-0 rounded-2xl border border-border bg-card p-5">
+            <section className="min-w-0 rounded-3xl border border-border bg-card p-5">
               <h2 className="font-serif text-2xl font-semibold">Best-selling drinks</h2>
               {sales.bestSellers.length === 0 ? (
                 <p className="mt-5 text-sm text-muted-foreground">No paid drinks for this period.</p>
@@ -224,7 +222,7 @@ async function AnalyticsContent({ searchParams }: { searchParams: Params }) {
           </p>
         </>
       )}
-    </main>
+    </AdminShell>
   );
 }
 

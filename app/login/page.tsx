@@ -1,102 +1,90 @@
 "use client";
 
+import { Suspense, useActionState } from "react";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Coffee, LoaderCircle } from "lucide-react";
+import CustomerShell from "@/components/customer-shell";
+import AccountInput from "@/components/account-input";
+import GoogleSignIn from "@/components/google-signin";
+import { useLanguage } from "@/hooks/use-language";
+import { accountText } from "@/lib/account-copy";
 import { login } from "./actions";
 
-export default function LoginPage() {
-  const [state, formAction, pending] =
-    useActionState(login, { error: "" });
+function LoginForm() {
+  const { language } = useLanguage();
+  const t = (text: string) => accountText(language, text);
+  const params = useSearchParams();
+  const checkout = params.get("next") === "/checkout";
+  const [state, formAction, pending] = useActionState(login, { error: "" });
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-5 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-            <Coffee className="h-8 w-8" />
+    <CustomerShell language={language}>
+      <div className="mx-auto max-w-sm py-4 sm:py-8">
+        <div className="mb-7 text-center">
+          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-primary text-primary-foreground">
+            <Coffee className="h-7 w-7" aria-hidden="true" />
           </div>
-
-          <h1 className="font-serif text-3xl font-semibold">
-            Welcome back
-          </h1>
-
-          <p className="mt-2 text-sm text-muted-foreground">
-            Pa&apos;din Kopi Ais Nilai
-          </p>
+          <h1 className="font-serif text-4xl font-semibold tracking-tight">{t("Welcome back")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t("Sign in to your account.")}</p>
         </div>
 
-        <form
-          action={formAction}
-          className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm"
-        >
-          <div className="space-y-2">
-            <label
-              htmlFor="email"
-              className="text-sm font-medium"
-            >
-              Email address
-            </label>
+        <div className="mb-4">
+          <GoogleSignIn checkout={checkout} />
+        </div>
+        <form action={formAction} className="space-y-5 rounded-3xl border border-border bg-card p-6 shadow-sm">
+          <input type="hidden" name="next" value={checkout ? "/checkout" : "/account"} />
+          <AccountInput label={t("Email address")} name="email" type="email"
+            autoComplete="email" placeholder="you@example.com" maxLength={254} required />
+          <AccountInput label={t("Password")} name="password" type="password"
+            autoComplete="current-password" required />
 
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              required
-              className="h-12 w-full rounded-lg border border-border bg-background px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label
-              htmlFor="password"
-              className="text-sm font-medium"
-            >
-              Password
-            </label>
-
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              required
-              className="h-12 w-full rounded-lg border border-border bg-background px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-
-          {state.error && (
-            <p
-              role="alert"
-              className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
-            >
-              {state.error}
+          <Link href="/forgot-password" className="block text-right text-sm font-medium text-primary underline underline-offset-4">
+            {language === "ms" ? "Lupa kata laluan?" : "Forgot password?"}
+          </Link>
+          {params.get("reset") === "success" && (
+            <p role="status" className="rounded-xl bg-green-100 p-3 text-sm text-green-800">
+              {language === "ms" ? "Kata laluan dikemas kini. Log masuk dengan kata laluan baharu." : "Password updated. Sign in with your new password."}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={pending}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 motion-safe:active:scale-[0.97]"
-          >
-            {pending && (
-              <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />
-            )}
+          {params.get("google") === "failed" && !state.error && (
+            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+              {t("Google sign-in failed or was cancelled. Please try again.")}
+            </p>
+          )}
+          {params.get("confirmation") === "failed" && !state.error && (
+            <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+              {t("Email confirmation failed or expired. Please try signing in again.")}
+            </p>
+          )}
+          {state.error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{t(state.error)}</p>}
 
-            {pending ? "Signing in..." : "Sign in"}
+          <button type="submit" disabled={pending}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 motion-safe:active:scale-[0.97]">
+            {pending && <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
+            {pending ? t("Signing in...") : t("Sign in")}
           </button>
-        </form>
 
-        <Link
-          href="/"
-          className="mt-6 block text-center text-sm text-muted-foreground hover:text-foreground"
-        >
-          Back to menu
+          <p className="text-center text-sm text-muted-foreground">
+            {t("New to Pa’din?")}{" "}
+            <Link href={checkout ? "/register?next=/checkout" : "/register"} className="font-semibold text-primary underline underline-offset-4">
+              {t("Create an account")}
+            </Link>
+          </p>
+        </form>
+        <Link href="/" className="mt-6 block text-center text-sm font-medium text-muted-foreground hover:text-foreground">
+          {t("Back to menu")}
         </Link>
       </div>
-    </main>
+    </CustomerShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div role="status" className="p-8 text-center text-sm">Loading...</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }

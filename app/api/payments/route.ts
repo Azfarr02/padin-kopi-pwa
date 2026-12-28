@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { notifyAdminsOfReceipt } from "@/lib/notify-admins";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { getMalaysiaDateTime } from "@/lib/store-hours";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const BUCKET = "payment-receipts";
@@ -78,21 +79,24 @@ async function paymentContext(request: Request) {
   }
 
   const orderId = request.headers.get("x-order-id");
-  const requestId = request.headers.get("x-order-request-id");
-
-  if (
-    !orderId || !UUID_V4.test(orderId) ||
-    !requestId || !UUID_V4.test(requestId)
-  ) {
+  if (!orderId || !UUID_V4.test(orderId)) {
     return fail("Order not found.", 404);
   }
 
   const auth = await createClient();
   const { data: { user }, error: authError } = await auth.auth.getUser();
-
-  if (authError && authError.name !== "AuthSessionMissingError") {
-    return fail("Unable to verify your session.", 401);
+  if (authError || !user) {
+    return fail("Please sign in to view your order.", 401);
   }
+
+  const { data: profile, error: profileError } = await auth
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (profileError || !profile) return fail("Unable to verify your account.", 503);
+  if (profile.role !== "customer") return fail("Order not found.", 404);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -110,12 +114,29 @@ async function paymentContext(request: Request) {
     },
   });
 
-  const hashInput = new TextEncoder().encode(requestId.toLowerCase());
+  // The secret client bypasses RLS, so both ID and verified owner are
+  // required in the lookup. Never trust client-supplied owner IDs or hashes.
+  // The existing transaction RPC checks the same owner and hash again.
+  const { data: owned, error: lookupError } = await service
+    .from("orders")
+    .select("request_hash")
+    .eq("id", orderId.toLowerCase())
+    .eq("customer_id", user.id)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error("Owned order lookup failed:", lookupError.code);
+    return fail("Unable to load payment details.", 503);
+  }
+  if (!owned || typeof owned.request_hash !== "string" ||
+      !/^[0-9a-f]{64}$/.test(owned.request_hash)) {
+    return fail("Order not found.", 404);
+  }
 
   const args = {
     p_order_id: orderId.toLowerCase(),
-    p_request_hash: await sha256(hashInput.buffer),
-    p_customer_id: user?.id ?? null,
+    p_request_hash: owned.request_hash,
+    p_customer_id: user.id,
   };
 
   const { data, error } = await service.rpc("get_payment_order", args);
@@ -143,11 +164,14 @@ export async function GET(request: Request) {
       ? "disabled"
       : paymentMode();
 
+    const pickupDatePassed = context.order.orderDate < getMalaysiaDateTime().date;
+
     return NextResponse.json({
       order: context.order,
+      pickupDatePassed,
       mode,
       merchantName: mode === "live" ? process.env.PAYMENT_MERCHANT_NAME!.trim() : null,
-      qrPath: mode === "live" ? "/duitnow-qr.png" : null,
+      qrPath: mode === "live" && !pickupDatePassed ? "/duitnow-qr.png" : null,
     }, { headers });
   } catch {
     return fail("Unable to load payment details.", 503);

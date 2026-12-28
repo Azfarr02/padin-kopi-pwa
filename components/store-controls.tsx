@@ -1,122 +1,55 @@
-"use client";
+import { createClient } from "@/lib/supabase/server";
+import { formatTime, getMalaysiaDateTime, STORE_HOURS } from "@/lib/store-hours";
+import TodayHoursEditor, { type HoursMode } from "./today-hours-editor";
+import StorePauseControls from "./store-pause-controls";
 
-import { useActionState } from "react";
-import { Store, LoaderCircle } from "lucide-react";
-import { updateStoreStatus } from "@/app/admin/actions";
+function inputTime(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
 
-type StoreControlsProps = {
-  acceptingOrders: boolean;
-};
-
-export default function StoreControls({
+export default async function StoreControls({
   acceptingOrders,
-}: StoreControlsProps) {
-  const [state, formAction, pending] = useActionState(
-    updateStoreStatus,
-    {
-      error: "",
-      success: "",
-    }
-  );
+}: {
+  acceptingOrders: boolean;
+}) {
+  const { date, weekday } = getMalaysiaDateTime();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("store_day_overrides")
+    .select("is_closed,opening_minute,closing_minute")
+    .eq("operating_date", date)
+    .maybeSingle();
+
+  const mode: HoursMode = !data ? "normal" : data.is_closed ? "closed" : "custom";
+  const opening = mode === "custom" ? data?.opening_minute : STORE_HOURS.opening;
+  const closing = mode === "custom" ? data?.closing_minute : STORE_HOURS.closing;
+  const valid =
+    typeof opening === "number" && Number.isInteger(opening) &&
+    typeof closing === "number" && Number.isInteger(closing) &&
+    opening >= 0 && opening < closing && closing <= 1439;
+
+  const label = mode === "closed" || (mode === "normal" && STORE_HOURS.closedDays.includes(weekday))
+    ? "Closed today"
+    : valid ? `${formatTime(opening)} – ${formatTime(closing)}` : "Unable to load hours";
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card p-6">
-      <div className="flex items-center gap-3">
-        <Store className="h-5 w-5 text-primary" />
-
-        <h2 className="font-serif text-2xl font-semibold">
-          Store management
-        </h2>
-      </div>
-
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <span className="text-sm font-medium">
-          Order availability
-        </span>
-
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-            acceptingOrders
-              ? "bg-green-100 text-green-800"
-              : "bg-red-100 text-red-800"
-          }`}
-        >
-          {acceptingOrders ? "Enabled" : "Paused"}
-        </span>
-      </div>
-
-      <div className="mt-5 space-y-3 border-t border-border pt-5 text-sm">
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">
-            Operating hours
-          </span>
-
-          <span className="font-medium">
-            11:30 AM – 5:30 PM
-          </span>
-        </div>
-
-        <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">
-            Weekly closure
-          </span>
-
-          <span className="font-medium">
-            Friday
-          </span>
-        </div>
-      </div>
-
-      <form action={formAction} className="mt-6">
-        <input
-          type="hidden"
-          name="acceptingOrders"
-          value={String(!acceptingOrders)}
+    <div className="space-y-5">
+      <StorePauseControls acceptingOrders={acceptingOrders} />
+      {error || !valid ? (
+        <p role="alert" className="rounded-2xl border border-border bg-card p-5 text-sm text-destructive">
+          Unable to load today&apos;s operating hours. Refresh the dashboard.
+        </p>
+      ) : (
+        <TodayHoursEditor
+          key={date}
+          date={date}
+          weekday={weekday}
+          savedMode={mode}
+          openingTime={inputTime(opening)}
+          closingTime={inputTime(closing)}
+          savedLabel={label}
         />
-
-        <button
-          type="submit"
-          disabled={pending}
-          className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition-colors disabled:opacity-60 motion-safe:active:scale-[0.97] ${
-            acceptingOrders
-              ? "border border-destructive text-destructive hover:bg-destructive/10"
-              : "bg-primary text-primary-foreground hover:bg-primary/90"
-          }`}
-        >
-          {pending && (
-            <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />
-          )}
-
-          {pending
-            ? "Updating..."
-            : acceptingOrders
-              ? "Pause incoming orders"
-              : "Resume normal operating hours"}
-        </button>
-      </form>
-
-      <p className="mt-3 text-xs text-muted-foreground">
-        Resuming orders does not override regular
-        operating hours or Friday closures.
-      </p>
-
-      {state.error && (
-        <p
-          role="alert"
-          className="mt-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
-        >
-          {state.error}
-        </p>
       )}
-
-      {state.success && (
-        <p
-          role="status"
-          className="mt-4 rounded-lg bg-green-100 p-3 text-sm text-green-800"
-        >
-          {state.success}
-        </p>
-      )}
-    </section>
+    </div>
   );
 }

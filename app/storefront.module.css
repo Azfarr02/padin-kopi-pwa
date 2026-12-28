@@ -1,0 +1,42 @@
+/* The customer storefront palette is intentionally scoped to this page.
+   Checkout, admin and the rest of the existing application retain their theme. */
+.storefront {
+  color-scheme: light;
+  --background: #f8f3eb;
+  --foreground: #35251d;
+  --card: #fffdf9;
+  --card-foreground: #35251d;
+  --primary: #633d29;
+  --primary-foreground: #fffaf3;
+  --secondary: #efe3d4;
+  --secondary-foreground: #35251d;
+  --muted: #f0e7db;
+  --muted-foreground: #6e5748;
+  --accent: #f0e4d5;
+  --accent-foreground: #35251d;
+  --border: #e3d5c5;
+  --input: #c9b8a7;
+  --ring: #986640;
+  --destructive: #a12828;
+}
+
+.storefront :where(button, a, input):focus-visible {
+  outline: 2px solid #986640;
+  outline-offset: 3px;
+}
+
+.heroArt {
+  background:
+    radial-gradient(ellipse at 50% 34%, #f9e7cd 0%, #ead4b6 42%, #c79b71 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heroImage {
+    animation: reveal-drink 380ms ease-out both;
+  }
+}
+
+@keyframes reveal-drink {
+  from { transform: translateY(8px); }
+  to { transform: translateY(0); }
+}

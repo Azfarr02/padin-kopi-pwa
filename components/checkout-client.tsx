@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
 import { useStoreAvailability } from "@/hooks/use-store-availability";
+import { formatTodayHours } from "@/lib/store-availability";
 import { formatPrice } from "@/lib/menu";
+import { useLanguage } from "@/hooks/use-language";
+import CustomerShell from "@/components/customer-shell";
+import { customerText, customerTextLanguage, pickupLabel } from "@/lib/customer-i18n";
+import { menuCopy } from "@/lib/menu-i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getReceiptSnapshot,
@@ -25,7 +30,10 @@ import {
 } from "@/lib/order-request";
 
 
-export default function CheckoutPage() {
+export default function CheckoutClient({ customerId, name, phone }: { customerId: string; name: string; phone: string }) {
+  const { language } = useLanguage();
+  const t = (text: string) => customerText(language, text);
+
   const {
     cart,
     total,
@@ -53,8 +61,6 @@ export default function CheckoutPage() {
 
   const receipt = parseReceipt(savedReceipt);
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
 
   const [pickupMode, setPickupMode] = useState<
     "asap" | "scheduled"
@@ -71,6 +77,7 @@ export default function CheckoutPage() {
 
   const reviewKey = JSON.stringify({
     date: today,
+    hours: availability?.hours ?? null,
     name,
     phone,
     pickupMode,
@@ -147,7 +154,7 @@ export default function CheckoutPage() {
           })),
         };
 
-        await submitOrder(draft);
+        await submitOrder(draft, customerId);
 
         // Clear only after a confirmed receipt has been saved.
         clear();
@@ -192,6 +199,7 @@ export default function CheckoutPage() {
       if (error instanceof OrderRejectedError) {
         setReviewedKey(null);
         reload();
+        void refresh();
       }
 
       setMessage(
@@ -206,56 +214,53 @@ export default function CheckoutPage() {
 
   if (receipt) {
     return (
-      <main className="mx-auto min-h-svh max-w-2xl px-5 py-12">
-        <div className="rounded-2xl border border-border bg-card p-6 text-center">
-          <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
+      <CustomerShell language={language}>
+        <div className="rounded-3xl border border-border bg-card p-6 text-center shadow-[0_8px_30px_rgba(86,51,25,0.06)] sm:p-8">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-green-100 text-green-800"><CheckCircle2 aria-hidden="true" className="h-9 w-9" /></div>
           <h1 className="mt-5 font-serif text-3xl font-semibold">
-            Order created
+            {t("Order created")}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your order has been saved. View payment for its current status.
+            {t("Your order has been saved. View payment for its current status.")}
           </p>
-          <div className="mt-6 rounded-xl bg-muted p-5">
-            <p className="text-sm text-muted-foreground">Queue number</p>
+          <div className="mt-6 rounded-2xl border border-border bg-muted p-6">
+            <p className="text-sm text-muted-foreground">{t("Queue number")}</p>
             <p className="mt-2 text-5xl font-bold tabular-nums">
               {String(receipt.queueNumber).padStart(3, "0")}
             </p>
             <p className="mt-4 text-sm font-medium">
-              Total: {formatPrice(receipt.totalInSen)}
+              {t("Total:")} {formatPrice(receipt.totalInSen)}
             </p>
           </div>
-          <p className="mt-4 break-words text-xs text-muted-foreground">
-            Order ID: {receipt.orderId}
+          <p className="mt-4 wrap-break-word text-xs text-muted-foreground">
+            {t("Order ID:")} {receipt.orderId}
           </p>
           <Link
             href="/payment"
             className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground motion-safe:active:scale-[0.97]"
           >
-            View payment
+            {t("View payment")}
           </Link>
           <Link
             href="/"
             className="mt-4 inline-block text-sm text-muted-foreground hover:text-foreground"
           >
-            Back to menu
+            {t("Back to menu")}
           </Link>
         </div>
-      </main>
+      </CustomerShell>
     );
   }
 
   if (loading) {
     return (
-      <main
-        aria-busy="true"
-        className="mx-auto min-h-svh max-w-2xl px-5 py-8"
-      >
+      <CustomerShell language={language} busy>
         <Link
           href="/#cart"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to cart
+          {t("Back to cart")}
         </Link>
 
         <Skeleton className="mt-6 h-10 w-40" />
@@ -264,7 +269,7 @@ export default function CheckoutPage() {
           role="status"
           className="mt-4 text-sm text-muted-foreground"
         >
-          Loading order details...
+          {t("Loading order details...")}
         </p>
 
         <div className="mt-6 space-y-5">
@@ -272,31 +277,32 @@ export default function CheckoutPage() {
           <Skeleton className="h-40 w-full rounded-xl" />
           <Skeleton className="h-36 w-full rounded-xl" />
         </div>
-      </main>
+      </CustomerShell>
     );
   }
 
   if (error) {
     return (
-      <main className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+      <CustomerShell language={language}>
         <Link
           href="/#cart"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to cart
+          {t("Back to cart")}
         </Link>
 
         <div className="mt-6 rounded-xl border border-border bg-card p-6">
           <h1 className="font-serif text-2xl font-semibold">
-            Unable to load checkout
+            {t("Unable to load checkout")}
           </h1>
 
           <p
             role="alert"
+            lang={customerTextLanguage(language, error)}
             className="mt-3 text-sm text-muted-foreground"
           >
-            {error}
+            {t(error)}
           </p>
 
           <button
@@ -304,29 +310,29 @@ export default function CheckoutPage() {
             onClick={reload}
             className="mt-5 rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground"
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
-      </main>
+      </CustomerShell>
     );
   }
 
   return (
-    <main className="mx-auto min-h-svh max-w-2xl px-5 py-8">
+    <CustomerShell language={language} wide>
       <Link
         href="/#cart"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to cart
+        {t("Back to cart")}
       </Link>
 
-      <h1 className="mt-6 font-serif text-4xl font-semibold">
-        Checkout
+      <h1 className="mt-3 font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
+        {t("Checkout")}
       </h1>
 
       <p className="mt-2 text-sm text-muted-foreground">
-        Complete your details and select a pickup time.
+        {t("Complete your details and select a pickup time.")}
       </p>
 
       {storeLoading && (
@@ -335,7 +341,7 @@ export default function CheckoutPage() {
           className="mt-6 flex items-center gap-3 rounded-xl border border-border p-4"
         >
           <LoaderCircle className="h-5 w-5 motion-safe:animate-spin" />
-          <p className="text-sm">Checking store availability...</p>
+          <p className="text-sm">{t("Checking store availability...")}</p>
         </div>
       )}
 
@@ -345,17 +351,17 @@ export default function CheckoutPage() {
           className="mt-6 rounded-xl bg-red-50 p-4 text-red-800"
         >
           <p className="font-medium">
-            Unable to verify store availability
+            {t("Unable to verify store availability")}
           </p>
           <p className="mt-1 text-sm">
-            Please try again before reviewing your order.
+            {t("Please try again before reviewing your order.")}
           </p>
           <button
             type="button"
             onClick={() => void refresh()}
             className="mt-3 text-sm font-semibold underline"
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
       )}
@@ -369,13 +375,13 @@ export default function CheckoutPage() {
           <div>
             <p className="font-medium">
               {availability.status === "paused"
-                ? "Temporarily closed"
-                : "Currently closed"}
+                ? t("Temporarily closed")
+                : t("Currently closed")}
             </p>
             <p className="mt-1 text-sm">
               {availability.status === "paused"
-                ? "We are temporarily not accepting new orders."
-                : "Ordering is available from 11:30 AM to 5:30 PM, except Fridays."}
+                ? t("We are temporarily not accepting new orders.")
+                : formatTodayHours(availability.hours, language)}
             </p>
           </div>
         </div>
@@ -387,16 +393,16 @@ export default function CheckoutPage() {
           className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800"
         >
           <p className="font-semibold">
-            Some products are unavailable.
+            {t("Some products are unavailable.")}
           </p>
           <p className="mt-1">
-            Please remove unavailable drinks from your cart before continuing.
+            {t("Please remove unavailable drinks from your cart before continuing.")}
           </p>
           <Link
             href="/#cart"
             className="mt-3 inline-block font-medium underline underline-offset-4"
           >
-            Return to cart
+            {t("Return to cart")}
           </Link>
         </div>
       )}
@@ -407,7 +413,7 @@ export default function CheckoutPage() {
           setReviewedKey(null);
           setMessage("");
         }}
-        className="mt-6 space-y-6"
+        className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,370px)] lg:gap-7"
       >
         <fieldset
           disabled={
@@ -416,61 +422,69 @@ export default function CheckoutPage() {
             hasUnavailableItems ||
             cart.length === 0
           }
-          className="space-y-6 disabled:opacity-60"
+          className="min-w-0 space-y-5 disabled:opacity-60"
         >
-          <section className="rounded-xl border border-border bg-card p-5">
+          <section className="rounded-3xl border border-border bg-card p-5 shadow-[0_4px_20px_rgba(86,51,25,0.04)] sm:p-6">
             <h2 className="font-serif text-2xl font-semibold">
-              Customer details
+              {t("Customer details")}
             </h2>
 
             <div className="mt-5 space-y-4">
               <label className="block text-sm font-medium">
-                Full name
+                {t("Full name")}
 
                 <input
                   type="text"
                   value={name}
-                  onChange={(event) =>
-                    setName(event.target.value)
-                  }
+                  readOnly
                   autoComplete="name"
                   maxLength={100}
                   required
-                  placeholder="Enter your name"
-                  className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
+                  placeholder={t("Enter your name")}
+                  className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </label>
 
               <label className="block text-sm font-medium">
-                Phone number
+                {t("Phone number")}
 
                 <input
                   type="tel"
                   value={phone}
-                  onChange={(event) =>
-                    setPhone(event.target.value)
-                  }
+                  readOnly
                   autoComplete="tel"
                   maxLength={20}
                   required
                   placeholder="01X-XXXXXXX"
-                  className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
+                  className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </label>
+              <p className="text-xs text-muted-foreground">
+                {language === "ms" ? "Maklumat daripada akaun anda." : "Details from your account."}{" "}
+                <Link href="/account?next=/checkout" className="font-semibold text-primary underline underline-offset-4">
+                  {language === "ms" ? "Kemas kini profil" : "Edit profile"}
+                </Link>
+              </p>
             </div>
           </section>
 
-          <section className="rounded-xl border border-border bg-card p-5">
+          <section className="rounded-3xl border border-border bg-card p-5 shadow-[0_4px_20px_rgba(86,51,25,0.04)] sm:p-6">
             <h2 className="font-serif text-2xl font-semibold">
-              Pickup time
+              {t("Pickup time")}
             </h2>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Same-day pickup only.
+              {t("Same-day pickup only.")}
             </p>
+            {availability && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {language === "ms" ? "Waktu hari ini: " : "Today's hours: "}
+                {formatTodayHours(availability.hours, language)}
+              </p>
+            )}
 
             <div className="mt-5 space-y-4 text-sm">
-              <label className="flex cursor-pointer items-center gap-3">
+              <label className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border p-4 font-medium transition-colors ${pickupMode === "asap" ? "border-primary bg-primary/10" : "border-border bg-background"}`}>
                 <input
                   type="radio"
                   name="pickup"
@@ -479,10 +493,10 @@ export default function CheckoutPage() {
                   className="h-5 w-5 accent-primary"
                 />
 
-                As soon as possible
+                {t("As soon as possible")}
               </label>
 
-              <label className="flex cursor-pointer items-center gap-3">
+              <label className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border p-4 font-medium transition-colors ${pickupMode === "scheduled" ? "border-primary bg-primary/10" : "border-border bg-background"}`}>
                 <input
                   type="radio"
                   name="pickup"
@@ -493,12 +507,12 @@ export default function CheckoutPage() {
                   className="h-5 w-5 accent-primary"
                 />
 
-                Schedule pickup
+                {t("Schedule pickup")}
               </label>
 
               {pickupMode === "scheduled" && (
                 <label className="block font-medium">
-                  Available time
+                  {t("Available time")}
 
                   <select
                     required
@@ -506,10 +520,10 @@ export default function CheckoutPage() {
                     onChange={(event) =>
                       setPickupTime(event.target.value)
                     }
-                    className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-4"
+                    className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     <option value="">
-                      Select pickup time
+                      {t("Select pickup time")}
                     </option>
 
                     {slots.map((slot) => (
@@ -517,7 +531,7 @@ export default function CheckoutPage() {
                         key={slot.value}
                         value={slot.value}
                       >
-                        {slot.label}
+                        {pickupLabel(language, slot)}
                       </option>
                     ))}
                   </select>
@@ -527,119 +541,121 @@ export default function CheckoutPage() {
           </section>
         </fieldset>
 
-        <section className="rounded-xl border border-border bg-card p-5">
-          <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold">
-            <ShoppingBag className="h-5 w-5" />
-            Order summary
-          </h2>
+        <div className="min-w-0 space-y-4">
+          <section className="rounded-3xl border border-border bg-card p-5 shadow-[0_4px_20px_rgba(86,51,25,0.04)] sm:p-6">
+            <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold">
+              <ShoppingBag className="h-5 w-5" />
+              {t("Order summary")}
+            </h2>
 
-          <p className="mt-2 text-sm text-muted-foreground">
-            {itemCount} items
-          </p>
-
-          {cart.length === 0 ? (
-            <p className="py-6 text-sm text-muted-foreground">
-              Your cart is empty.
+            <p className="mt-2 text-sm text-muted-foreground">
+              {menuCopy[language].itemCount(itemCount)}
             </p>
-          ) : (
-            <div className="mt-4 divide-y divide-border">
-              {cart.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex justify-between gap-4 py-3"
-                >
-                  <div>
-                    <p className="font-medium">
-                      {item.quantity}x {item.product.name}
-                    </p>
 
-                    {!item.product.available && (
-                      <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
-                        Sold out
-                      </span>
-                    )}
+            {cart.length === 0 ? (
+              <p className="py-6 text-sm text-muted-foreground">
+                {t("Your cart is empty.")}
+              </p>
+            ) : (
+              <div className="mt-4 divide-y divide-border">
+                {cart.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-start justify-between gap-3 py-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="wrap-break-word font-medium">
+                        {item.quantity}x {item.product.name}
+                      </p>
 
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {item.preferences.lessIce
-                        ? "Less ice"
-                        : "Normal ice"}
+                      {!item.product.available && (
+                        <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
+                          {t("Sold out")}
+                        </span>
+                      )}
 
-                      {" · "}
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {item.preferences.lessIce
+                          ? t("Less ice")
+                          : t("Normal ice")}
 
-                      {item.preferences.lessSweet
-                        ? "Less sweet"
-                        : "Normal sweet"}
+                        {" · "}
+
+                        {item.preferences.lessSweet
+                          ? t("Less sweet")
+                          : t("Normal sweet")}
+                      </p>
+                    </div>
+
+                    <p className="shrink-0 whitespace-nowrap font-medium tabular-nums">
+                      {formatPrice(
+                        item.product.priceInSen *
+                          item.quantity
+                      )}
                     </p>
                   </div>
+                ))}
+              </div>
+            )}
 
-                  <p className="whitespace-nowrap font-medium tabular-nums">
-                    {formatPrice(
-                      item.product.priceInSen *
-                        item.quantity
-                    )}
-                  </p>
-                </div>
-              ))}
+            <div className="mt-4 flex justify-between border-t border-border pt-4">
+              <span className="font-medium">{t("Total")}</span>
+
+              <span className="text-2xl font-bold tabular-nums text-primary">
+                {formatPrice(total)}
+              </span>
+            </div>
+          </section>
+
+          {message && (
+            <p
+              role="alert"
+              lang={customerTextLanguage(language, message)}
+              className="rounded-xl bg-red-50 p-4 text-sm font-medium text-red-800"
+            >
+              {t(message)}
+            </p>
+          )}
+
+          {reviewedKey === reviewKey &&
+            storeOpen &&
+            !hasUnavailableItems &&
+            cart.length > 0 &&
+            (pickupMode !== "scheduled" ||
+              slots.some((slot) => slot.value === pickupTime)) && (
+            <div
+              role="status"
+              className="rounded-xl bg-green-50 p-4 text-sm text-green-800"
+            >
+              {t("Checkout details validated. Select Place order to save your order. No payment will be collected yet.")}
             </div>
           )}
 
-          <div className="mt-4 flex justify-between border-t border-border pt-4">
-            <span className="font-medium">Total</span>
-
-            <span className="text-xl font-bold tabular-nums">
-              {formatPrice(total)}
-            </span>
-          </div>
-        </section>
-
-        {message && (
-          <p
-            role="alert"
-            className="text-sm text-red-700"
+          <button
+            type="submit"
+            disabled={
+              !storeOpen ||
+              submitting ||
+              hasUnavailableItems ||
+              cart.length === 0 ||
+              (pickupMode === "scheduled" &&
+                !slots.some(
+                  (slot) => slot.value === pickupTime
+                ))
+            }
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 font-semibold text-primary-foreground transition-colors hover:bg-[#4f2e1d] disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-[0.97]"
           >
-            {message}
-          </p>
-        )}
-
-        {reviewedKey === reviewKey &&
-          storeOpen &&
-          !hasUnavailableItems &&
-          cart.length > 0 &&
-          (pickupMode !== "scheduled" ||
-            slots.some((slot) => slot.value === pickupTime)) && (
-          <div
-            role="status"
-            className="rounded-xl bg-green-50 p-4 text-sm text-green-800"
-          >
-            Checkout details validated. Select Place order to save your order.
-            No payment will be collected yet.
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={
-            !storeOpen ||
-            submitting ||
-            hasUnavailableItems ||
-            cart.length === 0 ||
-            (pickupMode === "scheduled" &&
-              !slots.some(
-                (slot) => slot.value === pickupTime
-              ))
-          }
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-[0.97]"
-        >
-          {submitting && (
-            <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />
-          )}
-          {submitting
-            ? "Processing..."
-            : reviewedKey === reviewKey
-              ? "Place order"
-              : "Review order"}
-        </button>
+            {submitting && (
+              <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" />
+            )}
+            {submitting
+              ? t("Processing...")
+              : reviewedKey === reviewKey
+                ? t("Place order")
+                : t("Review order")}
+          </button>
+        </div>
       </form>
-    </main>
+    </CustomerShell>
   );
 }

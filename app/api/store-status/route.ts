@@ -1,58 +1,28 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { createPublicClient } from "@/lib/supabase/public";
-import {
-  isStoreOpen,
-  getMalaysiaDateTime,
-  getAvailablePickupSlots,
-} from "@/lib/store-hours";
+import { parseStoreAvailability } from "@/lib/store-availability";
 
-const headers = {
-  "Cache-Control": "no-store",
-};
+const headers = { "Cache-Control": "no-store" };
 
 export async function GET() {
   try {
+    await connection();
     const supabase = createPublicClient();
 
-    const { data, error } = await supabase
-      .from("store_settings")
-      .select("accepting_orders")
-      .eq("id", 1)
-      .single();
+    // A single database call provides both the schedule and all pickup slots.
+    const { data, error } = await supabase.rpc("get_store_availability");
+    const availability = parseStoreAvailability(data);
 
-    if (error || !data) {
+    if (error || !availability) {
+      console.error("Store availability failed:", error?.code ?? "invalid-response");
       throw new Error("Unable to load store settings.");
     }
 
-    const now = new Date();
-    const withinOperatingHours = isStoreOpen(now);
-
-    const status = !withinOperatingHours
-      ? "closed"
-      : data.accepting_orders
-        ? "open"
-        : "paused";
-
-    return NextResponse.json(
-      {
-        status,
-        date: getMalaysiaDateTime(now).date,
-        slots:
-          status === "open"
-            ? getAvailablePickupSlots(now)
-            : [],
-      },
-      { headers }
-    );
+    return NextResponse.json(availability, { headers });
   } catch {
     return NextResponse.json(
-      {
-        error: "Unable to verify store availability.",
-      },
-      {
-        status: 503,
-        headers,
-      }
+      { error: "Unable to verify store availability." },
+      { status: 503, headers }
     );
   }
 }

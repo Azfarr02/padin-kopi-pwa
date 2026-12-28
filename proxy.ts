@@ -12,34 +12,33 @@ export async function proxy(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
-
           response = NextResponse.next({ request });
-
-          cookiesToSet.forEach(
-            ({ name, value, options }) => {
-              response.cookies.set(name, value, options);
-            }
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options);
+          });
         },
       },
     }
   );
 
   await supabase.auth.getClaims();
-
-  response.headers.set(
-    "Cache-Control",
-    "private, no-store"
-  );
-
+  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 
 export const config = {
-  matcher: ["/login", "/admin/:path*"],
+  matcher: [
+    "/login",
+    "/register",
+    "/account/:path*",
+    "/checkout/:path*",
+    "/payment/:path*",
+    "/admin/:path*",
+    "/api/orders",
+    "/api/payments",
+  ],
 };
